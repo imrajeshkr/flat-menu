@@ -31,7 +31,7 @@ const ICON = {
 };
 
 // ---------- state ----------
-const S = { navs:0, rq:'', scan:null, push:null, appLang:LS.get('appLang','en'), user:null, flat:null, members:[], me:null, swaps:{}, out:new Set(), outBy:{}, fridge:new Set(), ticks:new Set(), prep:{}, activity:[], off:0, sel:null, lang:LS.get('cookLang','hi'), cookView:null };
+const S = { navs:0, rq:'', scan:null, push:null, appLang:LS.get('appLang','en'), user:null, flat:null, members:[], me:null, swaps:{}, out:new Set(), outBy:{}, fridge:new Set(), pantry:{}, ticks:new Set(), prep:{}, activity:[], off:0, sel:null, lang:LS.get('cookLang','hi'), cookView:null };
 
 // ---------- menu maths ----------
 const today = () => new Date();
@@ -106,23 +106,68 @@ function shopMeals(){
   return out;
 }
 function shopping(){
-  const t = {}, days = {};
-  const add = (n,q,day) => { t[n] = (t[n]||0) + q; (days[n] = days[n] || new Set()).add(day); };
-  shopMeals().forEach(m => { const d = D[m.id]; d[5].forEach(([n,q]) => add(n,q,m.day)); if (d[1]==='c') add('Rice',250,m.day); else add('Atta', d[1]==='p'?400:300, m.day); if (/dahi/.test(side(m.id))) add('Curd',450,m.day); });
-  return Object.keys(t).map(n => ({ n, q: fmt(t[n], (ING[n]||['','g'])[1]), days: [...days[n]].join(', '), grp: (ING[n]||['Other'])[0] }));
+  const ms = shopMeals(); if (!ms.length) return [];
+  const tot = {}, days = {};
+  mealsBetween(today(), mealAt(ms[ms.length - 1])).forEach(m => Object.entries(uses(m.id)).forEach(([n, q]) => { tot[n] = (tot[n] || 0) + q; (days[n] = days[n] || new Set()).add(m.day); }));
+  return Object.keys(tot).map(n => { const u = unitOf(n), have = stockNow(n), short = have == null ? tot[n] : Math.max(0, tot[n] - have);
+    return { n, need: tot[n], have, short, q: fmt(roundUp(short || tot[n], u), u), days: [...days[n]].join(', '), grp: (ING[n] || ['Other'])[0] }; });
 }
 const shopWeek = () => (dow() >= 5 ? week(1) : week(0)).key;
 // dishes already on this week's menu rank lower as swap picks
 const onWeek = (w, id) => DAYS.reduce((n, _, i) => n + ['L','D'].filter(s => meal(w, i, s).id === id).length, 0);
 
+// ---------- kitchen stock bank ----------
+// A pantry row is how much we had at one moment (as_of). Every meal cooked after that moment takes its
+// share of the recipe, so the amount "now" is an estimate that photos, bills and taps correct.
+const MT = { L: 13, D: 20 };
+const mealAt = m => { const d = new Date(m.date); d.setHours(MT[m.slot], 0, 0, 0); return d; };
+const unitOf = n => (ING[n] || ['', 'g'])[1];
+function uses(id){
+  const d = D[id], u = {}; const add = (n, q) => u[n] = (u[n] || 0) + q;
+  d[5].forEach(([n, q]) => add(n, q)); if (d[1] === 'c') add('Rice', 250); else add('Atta', d[1] === 'p' ? 400 : 300); if (/dahi/.test(side(id))) add('Curd', 450);
+  return u;
+}
+function mealsBetween(a, b){ // meals served after a, up to b
+  const out = [];
+  for (let d = new Date(a.getFullYear(), a.getMonth(), a.getDate()); d <= b; d = addDays(d, 1)){
+    const di = (d.getDay() + 6) % 7; if (di === 6) continue;
+    const w = weekOf(addDays(d, -di));
+    ['L','D'].forEach(s => { const m = meal(w, di, s), at = mealAt(m); if (at > a && at <= b) out.push(m); });
+  }
+  return out;
+}
+function stockNow(n){
+  if (S.out.has(n)) return 0;
+  const p = S.pantry[n]; if (!p) return null;
+  const used = mealsBetween(new Date(p.as_of), today()).reduce((s, m) => s + (uses(m.id)[n] || 0), 0);
+  return Math.max(0, +p.qty - used);
+}
+const weekEnd = () => { const w = dow() === 6 ? week(1) : week(0); const e = new Date(w.dates[5]); e.setHours(23, 0, 0, 0); return e; };
+function runway(n, until = addDays(today(), 8)){ // first upcoming meal the stock can't cover
+  const h = stockNow(n); if (h == null) return { h: null };
+  let left = h;
+  for (const m of mealsBetween(today(), until)){ const q = uses(m.id)[n]; if (!q) continue; left -= q; if (left < -1e-6) return { h, short: m }; }
+  return { h };
+}
+const roundUp = (q, u) => u === 'g' || u === 'ml' ? Math.ceil(q / 50) * 50 : u === 'pc' ? Math.ceil(q * 2) / 2 : Math.ceil(q);
+const est = (n, q) => { if (q == null) return ''; const u = unitOf(n); const r = u === 'g' || u === 'ml' ? Math.round(q / 10) * 10 : Math.round(q * 2) / 2; return r <= 0 ? (HI() ? 'खत्म' : 'none') : `~${fmt(r, u)}`; };
+const mealLabel = m => { const k = ymd(m.date), td = ymd(today()), tm = ymd(addDays(today(), 1)); const s = t(SL[m.slot]).toLowerCase(); return k === td ? `${HI() ? 'आज' : 'today'} ${s}` : k === tm ? `${HI() ? 'कल' : 'tomorrow'} ${s}` : `${m.day} ${s}`; };
+const SRC = { scan: ['photo', 'फोटो'], receipt: ['bill', 'बिल'], manual: ['set by hand', 'हाथ से'], cook: ['marked out', 'खत्म'], order: ['bought', 'खरीदा'] };
+const srcLabel = p => `${(SRC[p.source] || [p.source, p.source])[HI() ? 1 : 0]} · ${ago(p.as_of)}`;
+async function setStock(item, qty, source){
+  const { error } = await SB.from('pantry').upsert({ flat_id: S.flat.id, item, qty: Math.max(0, Math.round(qty * 100) / 100), as_of: new Date().toISOString(), source }, { onConflict: 'flat_id,item' });
+  if (error) { toast('Could not save'); return false; }
+  return true;
+}
+
 // ---------- data ----------
 async function loadAll(){
   if (!S.flat) return;
-  const since = week(0).key;
+  const since = week(-1).key;
   const [sw, out, fr, tk, pr, ac, mem] = await Promise.all([
     SB.from('swaps').select('week,day,slot,dish,by_name,at').gte('week', since),
     SB.from('stock_out').select('item,by_name,at'),
-    SB.from('fridge_items').select('item'),
+    SB.from('pantry').select('item,qty,as_of,source,by_name'),
     SB.from('shop_ticks').select('week,item').eq('week', shopWeek()),
     SB.from('prep_done').select('for_date,by_name,at').gte('for_date', ymd(addDays(today(), -1))),
     SB.from('activity').select('id,kind,data,by_user,by_name,at').order('at', {ascending:false}).limit(60),
@@ -130,11 +175,12 @@ async function loadAll(){
   ]);
   S.swaps = {}; (sw.data||[]).forEach(r => S.swaps[`${r.week}|${r.day}|${r.slot}`] = { d: r.dish, by: r.by_name || 'Someone', at: r.at });
   S.out = new Set((out.data||[]).map(r => r.item)); S.outBy = {}; (out.data||[]).forEach(r => S.outBy[r.item] = r);
-  S.fridge = new Set((fr.data||[]).map(r => r.item));
+  S.pantry = {}; (fr.data||[]).forEach(r => S.pantry[r.item] = r);
+  S.fridge = new Set(Object.keys(ING).filter(n => (stockNow(n) || 0) > 0));
   S.ticks = new Set((tk.data||[]).map(r => r.item));
   S.prep = {}; (pr.data||[]).forEach(r => S.prep[r.for_date] = r);
   S.activity = ac.data || [];
-  const lastF = S.activity.find(a => a.kind === 'fridge'); S.fridgeAt = lastF?.at; S.fridgeBy = lastF?.by_name;
+  const lastF = S.activity.find(a => a.kind === 'fridge' || a.kind === 'receipt'); S.fridgeAt = lastF?.at; S.fridgeBy = lastF?.by_name;
   S.members = mem.data || [];
   render();
 }
@@ -170,6 +216,7 @@ function home(){
   }
   // alerts
   const alerts = [];
+  if (S.off === 0) { const kc = kitchenCheck(); if (kc) alerts.push(kc); }
   const broken = upcoming().filter(m => needsOut(m.id).length);
   [...new Set(broken.flatMap(m => needsOut(m.id)))].forEach(item => {
     const ms = broken.filter(m => needsOut(m.id).includes(item));
@@ -191,7 +238,7 @@ function home(){
   const initial = (S.me || '?')[0].toUpperCase();
   return `<div class="scr"><div class="band"><div class="top"><div><h1 style="font-size:28px">${t('Flat menu')}</h1><p class="sub">${t(S.off?'Next week':'This week')}, ${range(w)} · menu ${w.type}</p><div class="wk" role="group" aria-label="Which week"><button data-act="off" data-v="0" aria-pressed="${S.off===0}">${t('This week')}</button><button data-act="off" data-v="1" aria-pressed="${S.off===1}">${t('Next week')}</button></div></div><div class="icons"><a class="ib" href="#activity" aria-label="Activity${unread()?', new':''}">${ICON.bell}${unread()?'<span class="dot"></span>':''}</a><a class="ib" href="#settings" aria-label="Settings and profile">${esc(initial)}</a></div></div>${todayCard}</div>
   <div class="body">${alerts.join('')}<div class="hrow"><h2>${t(S.off?'Next week':start===0?'This week':'Rest of the week')}</h2><span>${t('Tap a meal to swap')}</span></div>${rows}
-  <div style="display:flex;gap:18px"><a class="minor" href="#stock">${t('Something ran out?')}</a><a class="minor" href="#prep">${t('Soaking plan')}</a></div></div></div>${nav('')}`;
+  <div style="display:flex;gap:18px"><a class="minor" href="#pantry">${t('Kitchen stock')}</a><a class="minor" href="#stock">${t('Something ran out?')}</a><a class="minor" href="#prep">${t('Soaking plan')}</a></div></div></div>${nav('')}`;
 }
 
 function swapScreen(wk, day, slot){
@@ -252,7 +299,8 @@ function describe(a){
   if (a.kind === 'stock') return d.out ? `${esc(a.by_name||'Someone')} marked ${esc(d.item)} out` : `${esc(d.item)} is back in stock`;
   if (a.kind === 'prep') return `${esc(a.by_name||'Someone')} soaked for ${d.for ? FULL[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parse(d.for).getDay()]] : 'tomorrow'}`;
   if (a.kind === 'shop') return `${esc(a.by_name||'Someone')} ticked ${d.n||''} item${d.n===1?'':'s'} on the shopping list`;
-  if (a.kind === 'fridge') return `${esc(a.by_name||'Someone')} updated the fridge: ${d.n||0} item${d.n===1?'':'s'} in`;
+  if (a.kind === 'fridge') return `${esc(a.by_name||'Someone')} scanned the kitchen: ${d.n||0} item${d.n===1?'':'s'} updated`;
+  if (a.kind === 'receipt') return `${esc(a.by_name||'Someone')} added a bill: ${esc((d.items||[]).join(', ') || `${d.n||0} items`)}`;
   if (a.kind === 'join') return `${esc(a.by_name||'Someone')} joined the flat`;
   return esc(a.kind);
 }
@@ -275,55 +323,119 @@ function activityScreen(){
   </div></div>${nav('activity')}`;
 }
 
+// Today + tomorrow: ingredients we don't know we have, or estimate we're short of.
+function kitchenCheck(){
+  const tm = tomorrowMeals();
+  const end = tm.meals.length ? mealAt(tm.meals[1]) : (() => { const e = new Date(today()); e.setHours(23, 0, 0, 0); return e; })();
+  const ms = mealsBetween(today(), end); if (!ms.length) return '';
+  const need = {}, by = {};
+  ms.forEach(m => D[m.id][5].forEach(([n, q]) => { need[n] = (need[n] || 0) + q; (by[n] = by[n] || []).push(m); }));
+  const rows = Object.keys(need).filter(n => !S.out.has(n)).map(n => { const h = stockNow(n); return h == null ? { n, ask: true } : h + 1e-6 < need[n] ? { n, h } : null; }).filter(Boolean);
+  if (!rows.length) return Object.keys(S.pantry).length ? `<div class="kc ok">✓ ${HI() ? 'आज और कल के खाने का सारा सामान है' : 'Everything for today and tomorrow is in the kitchen'}</div>` : '';
+  const forTxt = n => by[n].map(m => `${dn(m.id)}, ${mealLabel(m)}`).join(' · ');
+  return `<div class="card kc"><div class="kch"><b>${HI() ? 'ये सामान है?' : 'Do we have these?'}</b><span>${HI() ? 'आज और कल के खाने के लिए' : "For today's and tomorrow's meals"}</span></div>
+   ${rows.map(x => `<div class="kr"><div class="kt"><b>${esc(ingName(x.n))} <span>${esc(fmt(need[x.n], unitOf(x.n)))}</span></b><small>${esc(forTxt(x.n))}${x.ask ? '' : ` · <span style="color:var(--red)">${HI() ? 'घर में' : 'only'} ${esc(est(x.n, x.h))}${HI() ? '' : ' left'}</span>`}</small></div>${x.ask
+      ? `<div class="kb"><button class="btn sm w" data-act="khave" data-item="${esc(x.n)}" data-need="${need[x.n]}">${HI() ? 'है' : 'Yes'}</button><button class="btn sm w" data-act="markout" data-item="${esc(x.n)}">${HI() ? 'नहीं' : 'No'}</button></div>`
+      : `<div class="kb"><a class="btn sm w" href="#pantry/${encodeURIComponent(x.n)}">${HI() ? 'ठीक करें' : 'Fix'}</a></div>`}</div>`).join('')}
+  </div>`;
+}
+
+const CAM = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const BILL = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>';
+const scanCards = () => `<div class="scan2">
+   <a class="scan" href="#fridge"><span class="cam">${CAM}</span><span><b>${t('Scan the fridge')}</b><span>${HI() ? 'क्या कितना बचा है' : 'What is left, and how much'}</span></span></a>
+   <a class="scan alt" href="#bill"><span class="cam">${BILL}</span><span><b>${HI() ? 'बिल या ऑर्डर' : 'Add a bill'}</b><span>${HI() ? 'Blinkit/Zepto स्क्रीनशॉट या दुकान का बिल' : 'Blinkit or Zepto screenshot, or a shop bill'}</span></span></a></div>`;
+
 function shopScreen(){
   const list = shopping(), ups = shopMeals();
-  const toBuy = list.filter(x => !S.fridge.has(x.n) || S.out.has(x.n)).sort((a,b) => (S.out.has(b.n) - S.out.has(a.n)) || a.grp.localeCompare(b.grp));
-  const have = list.filter(x => S.fridge.has(x.n) && !S.out.has(x.n));
+  const buy = x => x.short > 0 || S.out.has(x.n);
+  const toBuy = list.filter(buy).sort((a,b) => (S.out.has(b.n) - S.out.has(a.n)) || ((b.have != null) - (a.have != null)) || a.grp.localeCompare(b.grp));
+  const enough = list.filter(x => !buy(x));
+  const unknown = toBuy.filter(x => x.have == null && !S.out.has(x.n)).length;
   const left = toBuy.filter(x => !S.ticks.has(x.n)).length;
   const first = ups[0], last = ups[ups.length-1];
   const txt = `*Shopping, ${first?first.day:''}–${last?last.day:''}*\n` + toBuy.filter(x => !S.ticks.has(x.n)).map(x => `- ${x.n}: ${x.q}`).join('\n') + '\n\nBasics if low:\n' + BASICS.map(([n,q]) => `- ${n}: ${q}`).join('\n');
-  const scanned = S.fridgeAt ? `${HI()?'आखिरी स्कैन':'Last checked'} ${ago(S.fridgeAt)}${S.fridgeBy?` · ${esc(S.fridgeBy)}`:''}` : (HI()?'फोटो लें, AI बताएगा क्या रखा है':'Take photos. AI ticks off what you already have.');
+  const tag = x => S.out.has(x.n) ? `<span class="was">${HI() ? 'खत्म है' : 'out'}</span>`
+    : x.have == null ? `<span class="was" style="color:var(--mut)">${HI() ? 'घर में चेक नहीं किया' : 'not checked at home'}</span>`
+    : x.have > 0 ? `<span class="was" style="color:var(--tt)">${esc(est(x.n, x.have))} ${HI() ? 'है, कम पड़ेगा' : 'at home, not enough'}</span>` : '';
   return `<div class="scr"><div class="hd"><h1>${t('Shopping list')}</h1></div><div class="body" style="padding-top:0">
-   <a class="scan" href="#fridge"><span class="cam"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>${t('Scan the fridge')}</b><span>${scanned}</span></span><span aria-hidden="true">›</span></a>
-   <p style="margin:0;color:var(--mut);font-size:14px">For ${first?first.day:''}–${last?last.day:''}, menu ${first?first.w.type:''}${have.length ? ` · ${have.length} ${HI()?'फ्रिज में':'already in the fridge'}` : ''}</p>
+   ${scanCards()}
+   <a class="stockln" href="#pantry"><span><b>${t('Kitchen stock')}</b> · ${HI() ? 'हर खाने के साथ अपने आप घटता है' : 'goes down by itself with every meal'}</span><span aria-hidden="true">›</span></a>
+   <p style="margin:0;color:var(--mut);font-size:14px">${HI() ? 'अभी से' : 'From now to'} ${last ? `${last.day} ${t('Dinner').toLowerCase()}` : ''}, ${HI() ? 'घर के सामान को घटाकर' : 'minus what we have'}${unknown ? ` · ${unknown} ${HI() ? 'चेक नहीं किए' : 'not checked yet: scan to trim the list'}` : ''}</p>
    <h2 style="font-size:18px;margin-top:8px">${t('To buy')} · ${left}</h2>
-   <div>${toBuy.map(x => `<label class="it${S.ticks.has(x.n)?' done':''}"><input type="checkbox" data-act="tick" data-item="${esc(x.n)}"${S.ticks.has(x.n)?' checked':''}><span>${esc(ingName(x.n))}${S.out.has(x.n)?`<span class="was">${HI()?'खत्म था':'was out'}</span>`:''}</span><em>${esc(x.q)}<br>${esc(x.days)}</em></label>`).join('')}</div>
-   ${have.length ? `<h2 style="font-size:18px;margin-top:12px">${t('Already in the fridge')} · ${have.length}</h2><div class="have">${have.map(x => `<span>${esc(ingName(x.n))}</span>`).join('')}</div>` : ''}
+   <div>${toBuy.map(x => `<label class="it${S.ticks.has(x.n)?' done':''}"><input type="checkbox" data-act="tick" data-item="${esc(x.n)}"${S.ticks.has(x.n)?' checked':''}><span>${esc(ingName(x.n))}${tag(x)}</span><em>${esc(x.q)}<br>${esc(x.days)}</em></label>`).join('') || `<p class="empty">${HI() ? 'सब घर में है' : 'Nothing to buy. Everything is at home.'}</p>`}</div>
+   ${enough.length ? `<h2 style="font-size:18px;margin-top:12px">${HI() ? 'घर में काफ़ी है' : 'Enough at home'} · ${enough.length}</h2><div class="have">${enough.map(x => `<a href="#pantry/${encodeURIComponent(x.n)}">${esc(ingName(x.n))} ${esc(est(x.n, x.have))}</a>`).join('')}</div>` : ''}
    <details class="card" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">${t('Weekly basics')}</summary>${BASICS.map(([n,q]) => `<div class="it" style="cursor:default"><span>${esc(n)}</span><em>${esc(q)}</em></div>`).join('')}</details>
    <button class="btn w" data-act="copytxt" data-txt="${esc(txt)}">${t('Copy list for Zepto / Flipkart Minutes')}</button>
   </div></div>${nav('shop')}`;
 }
 
-function fridgeScreen(){
-  const need = shopping().map(x => x.n), extra = Object.keys(ING).filter(n => !need.includes(n));
-  const sc = S.scan || { photos: [] };
+function pantryScreen(){
+  const rows = Object.keys(ING).map(n => ({ n, r: runway(n) }));
+  const low = rows.filter(x => x.r.h != null && (x.r.short || x.r.h <= 0)).sort((a,b) => (a.r.short ? mealAt(a.r.short) : 0) - (b.r.short ? mealAt(b.r.short) : 0));
+  const ok = rows.filter(x => x.r.h != null && !x.r.short && x.r.h > 0);
+  const unk = rows.filter(x => x.r.h == null);
+  const row = x => `<a class="it prow" href="#pantry/${encodeURIComponent(x.n)}"><span>${esc(ingName(x.n))}${x.r.short ? `<span class="was">${HI() ? 'कम पड़ेगा' : 'short for'} ${esc(mealLabel(x.r.short))}</span>` : x.r.h != null && S.pantry[x.n] ? `<span class="was" style="color:var(--mut)">${esc(srcLabel(S.pantry[x.n]))}</span>` : ''}</span><em>${x.r.h == null ? (HI() ? 'चेक करें' : 'set') : esc(est(x.n, x.r.h))} ›</em></a>`;
+  return `<div class="scr nonav">${head(t('Kitchen stock'), 'shop')}<div class="body" style="padding-top:0">
+   <p style="margin:0;color:var(--mut);font-size:14px">${HI() ? 'अंदाज़ा: कुक जो भी बनाता है, उसकी recipe का सामान अपने आप घट जाता है। फ्रिज स्कैन, बिल और आपकी एंट्री से सही होता है।' : 'Estimates. Each meal the cook makes takes its recipe amounts off. Fridge scans, bills and your taps correct it.'}</p>
+   ${scanCards()}
+   ${low.length ? `<div class="lbl">${HI() ? 'अगले 8 दिन में कम पड़ेगा' : 'Runs short in the next 8 days'} · ${low.length}</div><div>${low.map(row).join('')}</div>` : ''}
+   ${ok.length ? `<div class="lbl">${HI() ? 'काफ़ी है' : 'Enough'} · ${ok.length}</div><div>${ok.map(row).join('')}</div>` : ''}
+   ${unk.length ? `<details class="card"${ok.length || low.length ? '' : ' open'}><summary style="cursor:pointer;font-weight:600">${HI() ? 'चेक नहीं किया' : 'Not checked yet'} · ${unk.length}</summary><div>${unk.map(row).join('')}</div></details>` : ''}
+  </div></div>`;
+}
+
+function pantryItem(n){
+  if (!ING[n]) return notFound();
+  const u = unitOf(n), p = S.pantry[n], h = stockNow(n);
+  let left = h;
+  const next = mealsBetween(today(), addDays(today(), 8)).filter(m => uses(m.id)[n]).map(m => { const q = uses(m.id)[n]; if (left != null) left -= q;
+    return `<div class="it" style="cursor:default"><span>${esc(dn(m.id))}<span class="was" style="color:var(--mut)">${esc(mealLabel(m))}</span></span><em>${esc(fmt(q, u))}${left != null ? `<br><span style="color:${left < -1e-6 ? 'var(--red)' : 'var(--mut)'}">${left < -1e-6 ? (HI() ? 'कम पड़ेगा' : 'short') : `${esc(est(n, left))} ${HI() ? 'बचेगा' : 'left'}`}</span>` : ''}</em></div>`; }).join('');
+  const used = p && h != null && !S.out.has(n) ? +p.qty - h : 0;
+  const quick = u === 'g' ? [250, 500, 1000] : u === 'ml' ? [200, 500] : [1, 2];
+  return `<div class="scr nonav">${head(ingName(n), 'pantry')}<div class="body" style="padding-top:0">
+   <div class="card"><b style="font-size:24px">${h == null ? (HI() ? 'पता नहीं' : 'Not checked yet') : esc(est(n, h))}</b><br><span style="font-size:13px;color:var(--mut)">${p ? `${esc(fmt(+p.qty, u))} · ${esc(srcLabel(p))}${p.by_name ? ` · ${esc(p.by_name)}` : ''}${used > 0.5 ? ` · ${HI() ? 'तब से खाने में लगा' : 'meals since used'} ${esc(fmt(Math.round(used), u))}` : ''}` : (HI() ? 'फ्रिज स्कैन करें या नीचे मात्रा लिखें' : 'Scan the fridge, or type the amount below.')}</span></div>
+   <div class="lbl">${HI() ? 'अभी कितना है?' : 'How much is there now?'}</div>
+   <div class="row2"><span class="qin qbig"><input id="pq" type="number" inputmode="decimal" min="0" step="any" value="${h != null ? Math.round(h * 10) / 10 : ''}" aria-label="Amount in ${u}"><em>${u}</em></span><button class="btn sm" data-act="pset" data-item="${esc(n)}">${HI() ? 'सेव' : 'Save'}</button></div>
+   <div class="chips">${quick.map(q => `<button class="chip" data-act="padd" data-item="${esc(n)}" data-q="${q}">+ ${esc(fmt(q, u))} ${HI() ? 'खरीदा' : 'bought'}</button>`).join('')}<button class="chip" data-act="markout" data-item="${esc(n)}">${HI() ? 'खत्म हो गया' : 'Finished'}</button></div>
+   <div class="lbl">${HI() ? 'आगे के खाने' : 'Coming up'}</div>${next || `<p class="empty">${HI() ? 'अगले 8 दिन किसी खाने में नहीं' : 'No meal needs it in the next 8 days.'}</p>`}
+  </div></div>`;
+}
+
+function scanScreen(mode){
+  const bill = mode === 'receipt';
+  if (!S.scan || S.scan.mode !== mode) S.scan = { mode, photos: [] };
+  const sc = S.scan;
   let main;
   if (sc.items){
-    main = `<div class="card" style="background:var(--ts)"><b>${HI()?`AI को ${sc.items.length} चीज़ें मिलीं`:`AI found ${sc.items.length} item${sc.items.length===1?'':'s'}`}</b><br><span style="font-size:13px;color:var(--tt)">${HI()?'जो गलत है उसे हटाएं':'Untick anything wrong. Unsure ones are left unticked.'}</span></div>
-     <div>${sc.items.map((x,i) => `<label class="it"><input type="checkbox" data-act="scanpick" data-i="${i}"${x.on?' checked':''}><span>${esc(x.known ? ingName(x.item) : x.item)}${x.sure?'':`<span class="was" style="color:var(--tt)">${HI()?'पक्का नहीं':'not sure, check'}</span>`}</span><em>${esc(x.qty)}</em></label>`).join('') || '<p class="empty">Nothing recognised. Try a closer, brighter photo.</p>'}</div>
-     <button class="minor" data-act="scanreset">${HI()?'फिर से स्कैन करें':'Scan again'}</button>`;
+    const known = sc.items.filter(x => x.known).length;
+    main = `<div class="card" style="background:var(--ts)"><b>${HI() ? `AI को ${sc.items.length} चीज़ें मिलीं` : `AI found ${sc.items.length} item${sc.items.length === 1 ? '' : 's'}`}</b><br><span style="font-size:13px;color:var(--tt)">${bill ? (HI() ? 'ये मात्रा घर के स्टॉक में जुड़ेगी। गलत हो तो बदलें।' : 'These amounts get added to the kitchen stock. Fix any number, untick anything wrong.') : (HI() ? 'ये मात्रा अभी की मानी जाएगी। गलत हो तो बदलें।' : 'These become the amounts in the kitchen now. Fix any number, untick anything wrong.')}</span></div>
+     <div>${sc.items.map((x, i) => x.known ? `<div class="it srow"><label><input type="checkbox" data-act="scanpick" data-i="${i}"${x.on ? ' checked' : ''}><span>${esc(ingName(x.item))}${x.sure ? '' : `<span class="was" style="color:var(--tt)">${HI() ? 'पक्का नहीं' : 'not sure, check'}</span>`}${bill && stockNow(x.item) ? `<span class="was" style="color:var(--mut)">${HI() ? 'पहले' : 'had'} ${esc(est(x.item, stockNow(x.item)))}</span>` : ''}</span></label><span class="qin"><input type="number" inputmode="decimal" min="0" step="any" data-act="scanqty" data-i="${i}" value="${x.qty ?? ''}" aria-label="${esc(x.item)} amount"><em>${esc(x.unit)}</em></span></div>`
+       : `<div class="it dim"><span>${esc(x.item)}<span class="was" style="color:var(--mut)">${HI() ? 'ट्रैक नहीं होता' : 'not tracked'}</span></span><em>${x.qty ?? ''} ${esc(x.unit || '')}</em></div>`).join('') || '<p class="empty">Nothing recognised. Try a closer, brighter photo.</p>'}</div>
+     ${known ? '' : `<p class="empty">${HI() ? 'मेन्यू का कोई सामान नहीं मिला' : 'None of these are menu ingredients.'}</p>`}
+     <button class="minor" data-act="scanreset">${HI() ? 'फिर से स्कैन करें' : 'Scan again'}</button>`;
   } else {
-    main = `<div class="card scanbox"><b>${HI()?'फ्रिज की 1–4 फोटो लें':'Take 1–4 photos'}</b><span>${HI()?'शेल्फ, सब्ज़ी की ड्रॉअर, किचन की शेल्फ':'Fridge shelves, veg drawer and the kitchen shelf. Open the drawers first.'}</span>
+    const what = bill ? (HI() ? 'बिल की फोटो या ऑर्डर का स्क्रीनशॉट' : 'Bill photo or order screenshot') : (HI() ? 'फ्रिज की 1–4 फोटो लें' : 'Take 1–4 photos');
+    const hint = bill ? (HI() ? 'Blinkit, Zepto, Flipkart Minutes, Instamart का ऑर्डर पेज, या दुकान का बिल।' : 'The Blinkit, Zepto, Flipkart Minutes or Instamart order page, or a paper bill. Long order? Add 2–3 screenshots.')
+      : (HI() ? 'शेल्फ, सब्ज़ी की ड्रॉअर, किचन की शेल्फ' : 'Fridge shelves, veg drawer and the kitchen shelf. Open the drawers first. Only what is seen gets updated.');
+    main = `<div class="card scanbox"><b>${what}</b><span>${hint}</span>
       <div class="thumbs">${sc.photos.map((p,i) => `<span class="th"><img src="${p}" alt="Photo ${i+1}"><button data-act="rmphoto" data-i="${i}" aria-label="Remove photo ${i+1}">${ICON.x}</button></span>`).join('')}
-      ${sc.photos.length < 4 ? `<label class="th add"><input type="file" accept="image/*" capture="environment" data-act="photo" hidden><span>📷</span><small>${HI()?'फोटो लें':'Camera'}</small></label><label class="th add"><input type="file" accept="image/*" multiple data-act="photo" hidden><span>🖼️</span><small>${HI()?'गैलरी':'Gallery'}</small></label>` : ''}</div>
-      ${sc.busy ? `<p style="margin:0;color:var(--g);font-weight:600">${HI()?'AI देख रहा है…':'Looking at your photos… about 10 seconds'}</p>` : ''}${sc.err ? `<p class="err">${esc(sc.err)}</p>` : ''}
-      <p style="margin:0;font-size:12px;color:var(--mut)">${HI()?'फोटो सिर्फ़ इस स्कैन के लिए, फिर हटा दी जाती हैं।':'Photos are used for this scan only and not saved.'}</p></div>`;
+      ${sc.photos.length < 4 ? `${bill ? '' : `<label class="th add"><input type="file" accept="image/*" capture="environment" data-act="photo" hidden><span>📷</span><small>${HI()?'फोटो लें':'Camera'}</small></label>`}<label class="th add"><input type="file" accept="image/*" multiple data-act="photo" hidden><span>🖼️</span><small>${bill ? (HI()?'स्क्रीनशॉट':'Screenshot') : (HI()?'गैलरी':'Gallery')}</small></label>${bill ? `<label class="th add"><input type="file" accept="image/*" capture="environment" data-act="photo" hidden><span>🧾</span><small>${HI()?'बिल की फोटो':'Bill photo'}</small></label>` : ''}` : ''}</div>
+      ${sc.busy ? `<p style="margin:0;color:var(--g);font-weight:600">${HI()?'AI देख रहा है…':'Reading your photos… about 10 seconds'}</p>` : ''}${sc.err ? `<p class="err">${esc(sc.err)}</p>` : ''}
+      <p style="margin:0;font-size:12px;color:var(--mut)">${HI()?'फोटो सिर्फ़ इस स्कैन के लिए, फिर हटा दी जाती हैं।':'Photos are used for this scan only and not saved.'}</p></div>
+      <a class="minor" href="#pantry">${HI() ? 'या हाथ से मात्रा लिखें' : 'Or set amounts by hand'}</a>`;
   }
-  const manual = `<details class="card"${sc.items?'':''}><summary style="cursor:pointer;font-weight:600">${HI()?'हाथ से टिक करें':'Or tick by hand'}${S.fridge.size?` · ${S.fridge.size} ${HI()?'रखी हैं':'in now'}`:''}</summary>
-     <div class="lbl">${HI()?'इस हफ़्ते चाहिए':'Needed this week'}</div><div>${need.map(n => `<label class="it"><input type="checkbox" data-act="fridge" data-item="${esc(n)}"${S.fridge.has(n)?' checked':''}><span>${esc(ingName(n))}</span></label>`).join('')}</div>
-     <div class="lbl">${HI()?'बाकी':'Other items'}</div><div>${extra.map(n => `<label class="it"><input type="checkbox" data-act="fridge" data-item="${esc(n)}"${S.fridge.has(n)?' checked':''}><span>${esc(ingName(n))}</span></label>`).join('')}</div>
-     ${S.fridge.size ? `<button class="minor" data-act="fridgeclear">${HI()?'फ्रिज लिस्ट खाली करें':'Clear the fridge list'}</button>` : ''}</details>`;
-  const cta = sc.items ? `<button class="btn" data-act="scansave">${HI()?'सेव करें · लिस्ट अपडेट करें':'Confirm · update shopping list'}</button>`
-    : `<button class="btn" data-act="scan"${sc.photos.length && !sc.busy ? '' : ' disabled'}>${sc.busy ? (HI()?'स्कैन हो रहा है…':'Scanning…') : (HI()?'AI से स्कैन करें':'Scan with AI')}</button>`;
-  return `<div class="scr nonav">${head(t("What's in the fridge"), 'shop')}<div class="body" style="padding-top:0">${main}${manual}</div><div class="cta">${cta}</div></div>`;
+  const cta = sc.items ? `<button class="btn" data-act="scansave">${bill ? (HI()?'स्टॉक में जोड़ें':'Add to kitchen stock') : (HI()?'स्टॉक अपडेट करें':'Update kitchen stock')}</button>`
+    : `<button class="btn" data-act="scan"${sc.photos.length && !sc.busy ? '' : ' disabled'}>${sc.busy ? (HI()?'स्कैन हो रहा है…':'Reading…') : (HI()?'AI से पढ़ें':'Read with AI')}</button>`;
+  return `<div class="scr nonav">${head(bill ? (HI() ? 'बिल या ऑर्डर' : 'Add a bill or order') : t("What's in the fridge"), 'shop')}<div class="body" style="padding-top:0">${main}</div><div class="cta">${cta}</div></div>`;
 }
 async function addPhotos(files){
-  const sc = S.scan || (S.scan = { photos: [] });
+  const sc = S.scan;
   for (const f of [...files].slice(0, 4 - sc.photos.length)){
     try {
-      const bmp = await createImageBitmap(f); const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+      const bmp = await createImageBitmap(f); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); sc.photos.push(c.toDataURL('image/jpeg', 0.72));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); sc.photos.push(c.toDataURL('image/jpeg', 0.75));
     } catch (e) { sc.err = 'Could not read that photo.'; }
   }
   render();
@@ -333,10 +445,10 @@ async function runScan(){
   sc.busy = true; sc.err = null; render();
   try {
     const { data: { session } } = await SB.auth.getSession();
-    const r = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ images: sc.photos }) });
+    const r = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ mode: sc.mode, images: sc.photos }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Scan failed');
-    sc.items = j.items.map(x => ({ ...x, on: x.sure }));
+    sc.items = j.items.map(x => ({ ...x, on: x.known && x.sure && x.qty != null }));
   } catch (e) { sc.err = e.message || 'Scan failed. Try again.'; }
   sc.busy = false; render();
 }
@@ -493,7 +605,9 @@ function render(){
     case 'stock': h = stockScreen(p[0]); break;
     case 'activity': h = activityScreen(); break;
     case 'shop': h = shopScreen(); break;
-    case 'fridge': h = fridgeScreen(); break;
+    case 'fridge': h = scanScreen('fridge'); break;
+    case 'bill': h = scanScreen('receipt'); break;
+    case 'pantry': h = p[0] ? pantryItem(p[0]) : pantryScreen(); break;
     case 'prep': h = prepScreen(); break;
     case 'recipes': h = recipesScreen(); break;
     case 'recipe': h = recipeScreen(p[0]); break;
@@ -506,7 +620,7 @@ function render(){
   app.dataset.route = location.hash;
   scrollTo(0, prevScroll);
 }
-addEventListener('hashchange', () => { S.sel = null; S.navs++; if (!location.hash.startsWith('#fridge')) S.scan = null; render(); });
+addEventListener('hashchange', () => { S.sel = null; S.navs++; if (!/^#(fridge|bill)/.test(location.hash)) S.scan = null; render(); });
 
 async function swapTo(k, id){
   const [wk, day, slot] = k.split('|'); const w = weekByKey(wk); const m = meal(w, DAYS.indexOf(day), slot);
@@ -544,11 +658,19 @@ document.addEventListener('click', async e => {
     case 'rmphoto': S.scan.photos.splice(+t.dataset.i, 1); render(); break;
     case 'scan': runScan(); break;
     case 'scanreset': S.scan = { photos: [] }; render(); break;
-    case 'scansave': { const picked = S.scan.items.filter(x => x.on); t.disabled = true;
-      await SB.from('fridge_items').delete().eq('flat_id', S.flat.id);
-      if (picked.length) await SB.from('fridge_items').upsert(picked.map(x => ({ flat_id: S.flat.id, item: x.item })), { onConflict: 'flat_id,item', ignoreDuplicates: true });
-      await SB.from('activity').insert({ flat_id: S.flat.id, kind: 'fridge', data: { n: picked.length, scan: true } });
-      S.scan = null; toast(HI()?'फ्रिज अपडेट हो गया':'Fridge saved. Shopping list updated.'); await loadAll(); go('shop'); break; }
+    case 'scansave': { const sc = S.scan, bill = sc.mode === 'receipt';
+      const picked = sc.items.filter(x => x.on && x.known && x.qty != null && x.qty >= 0);
+      if (!picked.length) return toast(HI() ? 'कुछ चुना नहीं' : 'Nothing ticked');
+      t.disabled = true; const at = new Date().toISOString();
+      const rows = picked.map(x => ({ flat_id: S.flat.id, item: x.item, qty: Math.round(((bill ? (stockNow(x.item) || 0) : 0) + +x.qty) * 100) / 100, as_of: at, source: bill ? 'receipt' : 'scan' }));
+      const { error } = await SB.from('pantry').upsert(rows, { onConflict: 'flat_id,item' });
+      if (error) { t.disabled = false; return toast('Could not save. Try again.'); }
+      await SB.from('activity').insert({ flat_id: S.flat.id, kind: bill ? 'receipt' : 'fridge', data: { n: rows.length, items: picked.slice(0, 6).map(x => x.item) } });
+      S.scan = null; toast(HI() ? 'किचन स्टॉक अपडेट हो गया' : `${rows.length} item${rows.length === 1 ? '' : 's'} updated`); await loadAll(); go(bill ? 'shop' : 'pantry'); break; }
+    case 'khave': { const n = t.dataset.item; const wk = mealsBetween(today(), weekEnd()).reduce((s, m) => s + (uses(m.id)[n] || 0), 0);
+      const need = +t.dataset.need || 0; if (await setStock(n, Math.max(wk, need), 'manual')) { toast(HI() ? 'ठीक है, हफ़्ते भर का मान लिया' : `Noted: enough for this week. Fix the amount in Kitchen stock any time.`); loadAll(); } break; }
+    case 'pset': { const v = parseFloat($('#pq')?.value); if (!(v >= 0)) return toast(HI() ? 'मात्रा लिखें' : 'Type an amount'); if (await setStock(t.dataset.item, v, 'manual')) { toast(HI() ? 'सेव हो गया' : 'Saved'); loadAll(); } break; }
+    case 'padd': { const n = t.dataset.item; if (await setStock(n, (stockNow(n) || 0) + +t.dataset.q, 'order')) { toast(HI() ? 'जोड़ दिया' : 'Added'); loadAll(); } break; }
     case 'pick': { const k = location.hash.slice(6).split('/').map(decodeURIComponent).join('|'); S.sel = { ...(S.sel||{}), key: k, id: t.dataset.id }; render(); break; }
     case 'all': S.sel = { ...(S.sel||{}), all: !S.sel?.all }; render(); break;
     case 'doswap': { if (!S.sel?.id) return; t.disabled = true; const ok = await swapTo(t.dataset.k, S.sel.id); t.disabled = false; if (ok) { toast('Swapped. Everyone sees it now.'); go(''); loadAll(); } break; }
@@ -558,7 +680,7 @@ document.addEventListener('click', async e => {
     case 'fixpick': { const picks = { ...(S.sel?.picks||{}) }; picks[t.dataset.k] = picks[t.dataset.k] === t.dataset.id ? null : t.dataset.id; S.sel = { ...(S.sel||{fix:'swap'}), picks }; render(); break; }
     case 'dofix': { const item = t.dataset.item, fix = S.sel?.fix || 'swap';
       if (fix === 'swap'){ const picks = Object.entries(S.sel?.picks||{}).filter(([,id]) => id); if (!picks.length) return toast('Pick a dish for each meal first'); t.disabled = true; for (const [k,id] of picks) await swapTo(k, id); toast('Swapped. Everyone sees it now.'); }
-      else if (fix === 'back'){ await SB.from('stock_out').delete().match({ flat_id: S.flat.id, item }); toast(`${item} is back in stock`); }
+      else if (fix === 'back'){ await SB.from('stock_out').delete().match({ flat_id: S.flat.id, item }); await SB.from('pantry').delete().match({ flat_id: S.flat.id, item }); toast(`${item} is back in stock`); go(`pantry/${encodeURIComponent(item)}`); loadAll(); break; }
       else toast(`${item} stays on the shopping list`);
       go(''); loadAll(); break; }
     case 'filter': S.sel = { filter: v }; render(); break;
@@ -591,6 +713,7 @@ document.addEventListener('change', async e => {
     render(); }
   if (a === 'photo'){ await addPhotos(t.files); return; }
   if (a === 'scanpick'){ S.scan.items[+t.dataset.i].on = t.checked; return; }
+  if (a === 'scanqty'){ const v = parseFloat(t.value); S.scan.items[+t.dataset.i].qty = isFinite(v) ? v : null; return; }
   if (a === 'fridge'){ const item = t.dataset.item;
     t.checked ? (S.fridge.add(item), await SB.from('fridge_items').insert({ flat_id: S.flat.id, item })) : (S.fridge.delete(item), await SB.from('fridge_items').delete().match({ flat_id: S.flat.id, item })); }
 });
@@ -639,7 +762,7 @@ async function boot(){
   pushState().then(s => { S.push = s; render(); });
   await loadAll();
   const ch = SB.channel('flat');
-  ['swaps','stock_out','activity','shop_ticks','fridge_items','prep_done','members'].forEach(tb => ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, reload));
+  ['swaps','stock_out','activity','shop_ticks','pantry','prep_done','members'].forEach(tb => ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, reload));
   ch.subscribe();
   setInterval(() => !document.hidden && loadAll(), 60000);
   addEventListener('visibilitychange', () => !document.hidden && loadAll());
