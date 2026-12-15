@@ -258,3 +258,5 @@ a.prow{text-decoration:none;color:inherit}
 .bonus.yes{background:var(--gs);box-shadow:none}
 .bonus b{font:600 20px Rubik}.bonus>span{font-size:13px;color:var(--mut)}
 .bonus summary{cursor:pointer;font-size:14px;color:var(--g);font-weight:600;margin-top:6px}
+.csteps{margin:0;padding-left:26px;display:flex;flex-direction:column;gap:12px;font-size:17px;line-height:1.5}
+.csteps li::marker{font-weight:700;color:var(--g)}

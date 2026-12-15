@@ -2,6 +2,7 @@
 (() => {
 const SB = supabase.createClient('https://voyhubujiwhjqrtmtaqc.supabase.co', window.SB_KEY);
 const R = window.RECIPES || {};
+const RH = window.RECIPES_HI || {};
 const COOK = new URLSearchParams(location.search).get('cook');
 const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat'];
 const FULL = {Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
@@ -573,9 +574,9 @@ function recipeScreen(id){
   const r = R[id];
   const msg = r ? `*${name(id)}* (${r.time}, for 3)\nVideo: https://youtu.be/${r.v}\n\nZaroori: ${r.tip}\n\nSaaman:\n${r.ing.map(x => `- ${x}`).join('\n')}` : name(id);
   return `<div class="scr nonav">${head(dn(id), S.cookView ? '' : 'recipes')}<div class="body" style="padding-top:0">
-   ${r ? `${video(r, name(id))}<div class="tip"><b>Most important:</b> ${esc(r.tip)}</div>
+   ${r ? `${video(r, name(id))}<div class="tip"><b>${t('Most important:')}</b> ${esc(HI() && RH[id] ? RH[id].tip : r.tip)}</div>
    <div class="lbl">Ingredients for 3 · ${esc(r.time)}</div><ul style="margin:0;padding-left:18px">${r.ing.map(x => `<li style="padding:3px 0">${esc(x)}</li>`).join('')}</ul>
-   <div class="lbl">Method</div><ol class="steps">${r.steps.map((s,i) => `<li><input type="checkbox" aria-label="Step ${i+1} done"><span>${esc(s)}</span></li>`).join('')}</ol>` : '<p>No recipe saved yet.</p>'}
+   <div class="lbl">${t('Method')}</div><ol class="steps">${(HI() && RH[id] ? RH[id].steps : r.steps).map((s,i) => `<li><input type="checkbox" aria-label="Step ${i+1} done"><span>${esc(s)}</span></li>`).join('')}</ol>` : '<p>No recipe saved yet.</p>'}
    ${S.cookView ? '' : `<a class="btn w" href="${wa(msg)}" target="_blank" rel="noopener">Send to cook on WhatsApp</a>`}
   </div></div>`;
 }
@@ -683,8 +684,8 @@ function cookScreen(){
     <div class="lbl">${L('सामान', 'Ingredients')}</div>
     <p class="chint">${L('कुछ खत्म हो तो "खत्म" दबाएं, सबको पता चल जाएगा।', 'Tap "Out" if something is finished. Everyone gets told.')}</p>
     <div class="cings">${ing}</div>
-    ${r ? `<div class="lbl">${L('वीडियो', 'Video')}</div>${video(r, name(m.id))}<div class="tip"><b>${L('सबसे ज़रूरी:', 'Most important:')}</b> ${esc(r.tip)}</div>
-    <div class="lbl">${L('तरीका', 'Method')}</div><ol class="steps">${r.steps.map((s, i) => `<li><input type="checkbox" aria-label="Step ${i + 1}"><span>${esc(s)}</span></li>`).join('')}</ol>
+    ${r ? `<div class="lbl">${L('वीडियो', 'Video')}</div>${video(r, name(m.id))}<div class="tip"><b>${L('सबसे ज़रूरी:', 'Most important:')}</b> ${esc(hi && RH[m.id] ? RH[m.id].tip : r.tip)}</div>
+    <div class="lbl">${L('तरीका', 'Method')}</div><ol class="csteps">${(hi && RH[m.id] ? RH[m.id].steps : r.steps).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <details class="card"><summary style="cursor:pointer;font-weight:600">${L('पूरा सामान (मसाले भी)', 'Full list with spices')}</summary><ul style="margin:8px 0 0;padding-left:18px">${r.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${cta}
     ${prep}

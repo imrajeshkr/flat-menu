@@ -18,7 +18,7 @@ window.HI_UI={
 'Week':'हफ़्ता','Recipes':'रेसिपी','Shopping':'खरीदारी','Activity':'अपडेट','Flat menu':'फ़्लैट मेन्यू','This week':'इस हफ़्ते','Next week':'अगले हफ़्ते',
 'Lunch':'दोपहर','Dinner':'रात','Recipe':'रेसिपी','Swap':'बदलें','Rest of the week':'बाकी हफ़्ता','Tap a meal to swap':'बदलने के लिए खाने पर टैप करें',
 'Something ran out?':'कुछ खत्म हो गया?','Soaking plan':'भिगोने का प्लान',"Send today's menu to cook":'आज का मेन्यू कुक को भेजें',"Send tomorrow's menu to cook":'कल का मेन्यू कुक को भेजें',
-'Shopping list':'खरीदारी की लिस्ट','To buy':'खरीदना है','Already in the fridge':'फ्रिज में है','Scan the fridge':'फ्रिज स्कैन करें','Kitchen stock':'किचन का सामान','Search recipes':'रेसिपी खोजें',
+'Shopping list':'खरीदारी की लिस्ट','To buy':'खरीदना है','Already in the fridge':'फ्रिज में है','Scan the fridge':'फ्रिज स्कैन करें','Kitchen stock':'किचन का सामान','Method':'तरीका','Most important:':'सबसे ज़रूरी:','Search recipes':'रेसिपी खोजें',
 'Language':'भाषा','Phone alerts':'फ़ोन अलर्ट','Our flat':'हमारा फ़्लैट','Flat name':'फ़्लैट का नाम','Flatmates':'फ़्लैटमेट','Invite a flatmate':'फ़्लैटमेट को बुलाएं',
 "Cook's link":'कुक का लिंक','Your name':'आपका नाम','Save':'सेव करें','Sign out':'साइन आउट','Make an invite code':'इनवाइट कोड बनाएं',"Copy cook's link":'कुक का लिंक कॉपी करें',
 'Tonight, for tomorrow':'आज रात, कल के लिए','Coming up this week':'इस हफ़्ते आगे','Sabzi with roti':'सब्ज़ी रोटी','Parathas':'पराठे','Rice nights':'चावल वाली रातें',
