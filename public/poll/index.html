@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat Dish Picks</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly group poll among flatmates; quick to thumb through on a phone
+   IDEA: the sabzi-wala's cart list — every dish a line you tick yes or no
+   PICTURE: the ballot itself — dish rows with big Yes / No buttons and live tallies
+   COLOUR and TYPE: methi green band, white ground, carrot for "no", green for "yes"; Rubik + Inter
+   LAYOUT: green band (title, who has voted, progress) → filters → dish list → suggest a dish + notes */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0f1712);--ink:light-dark(#14201a,#e9f0eb);--mut:light-dark(#5a655d,#9fb0a5);
+--line:light-dark(#e3e8e4,#24332a);--card:light-dark(#f5f8f5,#16221b);
+--green:light-dark(#1d5a37,#1a4a2f);--gink:#f2f8f3;--yes:light-dark(#1f7a45,#5fc48a);--no:light-dark(#c9431a,#ff8a5c);--tur:#f2b134}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:clamp(22px,2.6vw,28px);margin:0 0 6px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.wrap{max-width:900px;margin:0 auto}
+.top{background:var(--green);color:var(--gink)}.top p{opacity:.92;margin:10px 0 0;max-width:62ch}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.who span{background:color-mix(in srgb,var(--gink) 16%,transparent);border-radius:99px;padding:5px 12px;font-size:14px}
+.prog{margin-top:16px;font-size:14px}.pbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--gink) 20%,transparent);margin-top:6px;overflow:hidden;max-width:420px}
+.pbar i{display:block;height:100%;background:var(--tur);transition:width .3s}
+.status{font-size:14px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--tur) 25%,transparent);margin:0 0 16px}
+.status:empty{display:none}
+.bar{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;gap:8px;overflow-x:auto}
+.f{flex:none;font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.f[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--tur);outline-offset:2px}
+.grp{font:600 15px Inter,sans-serif;color:var(--mut);margin:26px 0 4px}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.pic{width:76px;height:76px;border-radius:12px;object-fit:cover;background:var(--card);grid-row:span 2}
+.ph{display:grid;place-items:center;font:600 28px Rubik,sans-serif;color:var(--mut)}
+.pic,.row h3{cursor:zoom-in}
+.lb{position:fixed;inset:0;z-index:30;background:rgba(6,12,9,.94);color:#f2f8f3;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+.lb[hidden]{display:none}
+.lbtop{display:flex;justify-content:flex-end;gap:8px}
+.lbb{min-width:48px;min-height:48px;border-radius:99px;border:0;background:rgba(255,255,255,.14);color:#fff;font:600 22px Inter,sans-serif;cursor:pointer}
+.lbmid{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:0}
+.lbmid img{width:100%;height:100%;max-height:100%;object-fit:contain;min-height:0}
+.lbcap{text-align:center;padding-top:10px}.lbcap h2{color:#fff}.lbcap p{margin:4px 0 0;opacity:.8}
+@media(max-width:600px){.lbmid{grid-template-columns:minmax(0,1fr)}.lbmid .nav{display:none}}
+.credit{font-size:13px;color:var(--mut);padding:0 max(5vw,16px) 28px}.credit a{color:inherit}
+.row h3{font-size:17px}.uses{font-size:14px;color:var(--mut);margin-top:2px}
+.tally{grid-column:2/-1;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px}
+.tally b{font-weight:600}.ty{color:var(--yes)}.tn{color:var(--no)}
+.vote{display:flex;gap:8px}
+.vb{min-width:64px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.vb.y[aria-pressed=true]{background:var(--yes);border-color:var(--yes);color:#fff}
+.vb.n[aria-pressed=true]{background:var(--no);border-color:var(--no);color:#fff}
+.vb:disabled{opacity:.5;cursor:not-allowed}
+.sug{font-size:12px;background:color-mix(in srgb,var(--tur) 30%,transparent);border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px;font-family:Inter,sans-serif;font-weight:500}
+.empty{color:var(--mut);padding:24px 0}
+.panel{background:var(--card)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+label.l{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input[type=text],textarea,select{width:100%;font:16px Inter,sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+.go{margin-top:12px;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--green);color:var(--gink);font:600 15px Inter,sans-serif;cursor:pointer}
+.hint{font-size:13px;color:var(--mut);margin-top:6px;min-height:18px}
+.notes{margin-top:8px}.note{padding:12px 0;border-bottom:1px solid var(--line)}.note b{display:block;font-size:14px}
+.note p{margin:2px 0 0;white-space:pre-wrap}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+@media(max-width:520px){.row{grid-template-columns:64px minmax(0,1fr)}.pic{width:64px;height:64px;grid-row:span 1}.vote{grid-column:1/-1}.vote .vb{flex:1}.tally{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.pbar i{transition:none}}
+.vb.l[aria-pressed=true]{background:var(--yes);border-color:var(--yes);color:#fff}
+.vb.o[aria-pressed=true]{background:var(--tur);border-color:var(--tur);color:#1b1a12}
+.vb.s[aria-pressed=true]{background:var(--no);border-color:var(--no);color:#fff}
+.vb{min-width:58px}.to{color:light-dark(#8a6000,#f2c45a)}
+.gate{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,#0b1a12 70%,transparent);display:grid;place-items:center;padding:16px}
+.gate[hidden]{display:none}
+.gbox{background:var(--bg);color:var(--ink);border-radius:18px;padding:28px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.gbox h2{margin-bottom:8px}.gbox p{color:var(--mut);margin:0 0 18px}
+.names{display:grid;gap:10px}
+.nb{min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 19px Rubik,Inter,sans-serif;cursor:pointer;text-align:left;padding:0 18px}
+.nb:hover{border-color:var(--green)}
+.me{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;font-size:15px}
+.me b{font-family:Rubik,sans-serif;font-size:18px}
+.lnk{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:44px;padding:0 4px}
+.send{border:2px solid var(--green);border-radius:14px;padding:18px;margin-bottom:22px}
+.send[hidden]{display:none}
+.send h2{font-size:22px}.send p{margin:4px 0 0;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="gate" id="gate" hidden><div class="gbox" role="dialog" aria-modal="true" aria-labelledby="gt">
+ <h2 id="gt">Who's picking?</h2>
+ <p>Your name goes next to your ratings so we know who wants what.</p>
+ <div class="names" id="names"></div>
+</div></div>
+
+<header class="band top"><div class="wrap">
+ <h1>Which dishes should our cook make?</h1>
+ <p>Rate each dish: <b>Love</b> (make it often), <b>OK</b> (fine sometimes) or <b>Skip</b> (don't make it). Everything uses vegetables Blinkit has in Hyderabad right now, plus paneer, soya, matar (frozen) and dals we keep at home. Add anything missing at the bottom. The best-rated dishes become our menu.</p>
+ <div class="me" id="me"></div>
+ <div class="prog" id="prog"></div>
+ <div class="pbar"><i id="pfill" style="width:0"></i></div>
+ <div class="who" id="who"></div>
+</div></header>
+
+<nav class="bar" aria-label="Filter dishes"><div class="wrap" id="filters"></div></nav>
+
+<main>
+<section class="band" style="padding-top:20px"><div class="wrap">
+ <p class="status" id="status" role="status"></p>
+ <div id="list"></div>
+</div></section>
+
+<section class="band panel" id="add"><div class="wrap two">
+ <div>
+  <h2>Suggest a dish</h2>
+  <p class="hint" style="font-size:15px">It shows up in the list for everyone to rate.</p>
+  <form id="sform">
+   <label class="l" for="sname">Dish</label>
+   <input type="text" id="sname" maxlength="60" placeholder="e.g. Methi malai matar" autocomplete="off">
+   <label class="l" for="stype">Eaten with</label>
+   <select id="stype"><option value="r">Roti (sabzi)</option><option value="d">Rice (dal / rice dish)</option></select>
+   <button class="go" type="submit">Add dish</button>
+   <div class="hint" id="shint" role="status"></div>
+  </form>
+ </div>
+ <div>
+  <h2>Anything else?</h2>
+  <label class="l" for="note">Your note to the flat: spice level, allergies, things you never want, timing…</label>
+  <textarea id="note" maxlength="600" placeholder="e.g. Less oil please. No karela ever. Okay with paneer 3x a week."></textarea>
+  <div class="hint" id="nhint" role="status"></div>
+  <div class="notes" id="notes"></div>
+ </div>
+</div></section>
+
+</main>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo">
+ <div class="lbtop"><button class="lbb" id="lbx" aria-label="Close">×</button></div>
+ <div class="lbmid"><button class="lbb nav" id="lbp" aria-label="Previous">‹</button><img id="lbimg" alt=""><button class="lbb nav" id="lbn" aria-label="Next">›</button></div>
+ <div class="lbcap"><h2 id="lbt"></h2><p id="lbu"></p></div>
+</div>
+<p class="credit">Photos from Wikipedia / Wikimedia Commons (CC licences). Where a dish has no photo, the main vegetable is shown.</p>
+
+<script>
+{
+const R='r',D='d';
+const DISHES=[
+ ['paneer','Paneer',[
+  ['matar-paneer','Matar paneer','paneer, matar, tamatar',R],['kadai-paneer','Kadai paneer','paneer, shimla mirch, tamatar',R],
+  ['paneer-butter','Paneer butter masala','paneer, tamatar, malai',R],['palak-paneer','Palak paneer','paneer, palak',R],
+  ['paneer-bhurji','Paneer bhurji','paneer, shimla mirch, tamatar, hara pyaz',R]]],
+ ['aloo','Aloo and mixed sabzi',[
+  ['aloo-gobhi','Aloo gobhi','aloo, gobhi',R],['aloo-matar','Aloo matar','aloo, matar, tamatar',R],
+  ['jeera-aloo','Jeera aloo','aloo, jeera',R],['aloo-beans','Aloo beans','aloo, French beans',R],
+  ['aloo-capsicum','Aloo shimla mirch','aloo, shimla mirch',R],['aloo-palak','Aloo palak','aloo, palak',R],
+  ['dum-aloo','Dum aloo','chhote aloo, tamatar, dahi',R],['mix-veg','Mix veg','gajar, beans, gobhi, shimla mirch, matar',R],
+  ['gajar-matar','Gajar matar','gajar, matar',R],['cabbage-matar','Patta gobhi matar','patta gobhi, matar',R],
+  ['capsicum-besan','Shimla mirch besan','shimla mirch, besan',R],['mooli-bhurji','Mooli bhurji','mooli',R]]],
+ ['mush','Mushroom, soya, chana',[
+  ['mushroom-matar','Mushroom matar','mushroom, matar',R],['kadai-mushroom','Kadai mushroom','mushroom, shimla mirch',R],
+  ['broccoli','Broccoli sabzi','broccoli, shimla mirch, lehsun',R],['soya','Soya chunk masala','soya badi, tamatar',R],
+  ['chole','Chole','safed chana, tamatar',R],['kala-chana','Kala chana masala','kala chana, tamatar',R]]],
+ ['brinjal','Bhindi and baingan',[
+  ['bhindi-dopyaza','Bhindi do pyaza','bhindi, pyaz',R],['bhindi-fry','Kurkuri bhindi','bhindi',R],
+  ['bharta','Baingan bharta','bada baingan',R],['bagara','Bagara baingan (Hyderabadi)','chhote baingan, moongphali, til',R],
+  ['bharwa','Bharwa baingan','chhote baingan, masala bharke',R],['aloo-baingan','Aloo baingan','hara baingan, aloo',R]]],
+ ['gourd','Lauki, turai and beans',[
+  ['lauki','Lauki sabzi','lauki',R],['turai','Thori (turai) sabzi','thori',R],
+  ['tindora','Tindora fry','tindora (kundru)',R],['parwal','Parwal aloo','parwal, aloo',R],
+  ['karela','Karela fry','karela',R],['kaddu','Khatta-meetha kaddu','peela kaddu',R],
+  ['gawar','Gawar sabzi','gawar phali',R],['broad-beans','Sem aloo','sem phali, aloo',R],
+  ['beans-poriyal','Beans nariyal sabzi','French beans, nariyal',R]]],
+ ['dal','Dal with rice',[
+  ['dal-tadka','Dal tadka','arhar dal',D],['dal-fry','Dal fry','arhar + moong dal, tamatar',D],
+  ['moong-dal','Moong dal','peeli moong dal',D],['masoor-dal','Masoor dal','lal masoor dal',D],
+  ['dal-palak','Dal palak','arhar dal, palak',D],['lauki-chana-dal','Lauki chana dal','chana dal, lauki',D],
+  ['tomato-pappu','Tamatar dal (Andhra style)','arhar dal, tamatar',D],['amla-pappu','Amla dal','arhar dal, amla',D],
+  ['sambar','Sambar','arhar dal, sahjan (drumstick), kaddu, mooli',D],['dal-makhani','Dal makhani','urad dal, rajma, malai',D]]],
+ ['rice','Rice meals',[
+  ['rajma-chawal','Rajma chawal','rajma, tamatar',D],['kadhi-chawal','Kadhi chawal','dahi, besan, pakode',D],
+  ['khichdi','Sabzi khichdi','moong + masoor dal, gajar, beans, matar',D],['rasam','Rasam chawal','arhar dal, tamatar, kadi patta',D],
+  ['pulao','Veg pulao + raita','gajar, beans, matar',D],['pudina-pulao','Pudina pulao + raita','pudina, matar',D]]]
+];
+const IMG={"matar-paneer":".jpg","kadai-paneer":".jpg","paneer-butter":".jpg","palak-paneer":".jpg","paneer-bhurji":".jpg","aloo-gobhi":".jpg","aloo-matar":".jpg","jeera-aloo":".jpg","aloo-beans":".jpg","aloo-capsicum":".jpg","aloo-palak":".jpg","dum-aloo":".jpg","mix-veg":".jpg","gajar-matar":".jpg","cabbage-matar":".jpg","capsicum-besan":".jpg","broccoli":".jpg","chole":".jpg","kala-chana":".jpg","bharwa":".jpg","aloo-baingan":".jpg","kaddu":".jpg","beans-poriyal":".jpg","dal-makhani":".jpg","rajma-chawal":".jpg","pulao":".jpg","pudina-pulao":".jpg","mooli-bhurji":".jpg","mushroom-matar":".jpg","kadai-mushroom":".jpg","soya":".jpg","bhindi-dopyaza":".jpg","bhindi-fry":".jpg","bharta":".jpg","kadhi-chawal":".jpg","khichdi":".jpg","bagara":".jpg","lauki":".jpg","turai":".jpg","tindora":".jpg","parwal":".jpg","karela":".jpg","gawar":".jpg","broad-beans":".jpg","dal-tadka":".jpg","dal-fry":".jpg","moong-dal":".jpg","masoor-dal":".jpg","dal-palak":".jpg","lauki-chana-dal":".jpg","tomato-pappu":".jpg","amla-pappu":".jpg","sambar":".jpg","rasam":".jpg"};
+const FLAT=['Harshit','Ajay','Rajesh'];
+const LBL={l:'Love',o:'OK',s:'Skip'},PTS={l:2,o:1,s:-1};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=n=>String(n).toLowerCase();
+const clean=d=>({name:FLAT.find(n=>key(n)===key(d?.name))||'',v:d&&typeof d.v==='object'&&d.v&&!Array.isArray(d.v)?Object.fromEntries(Object.entries(d.v).filter(([,x])=>x in LBL)):{},ideas:Array.isArray(d?.ideas)?d.ideas.filter(i=>i&&typeof i.name==='string'&&typeof i.id==='string').slice(0,30):[],note:typeof d?.note==='string'?d.note.slice(0,600):''});
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let people={},me=ls.get('flatPicksName'),filter='all',writing=Promise.resolve();
+if(!FLAT.includes(me))me=null;
+const mine=()=>people[key(me)]||(people[key(me)]={name:me,v:{},ideas:[],note:''});
+const status=t=>{$('status').textContent=t||''};
+// local copy so nothing is lost before or without the shared store
+const localAll=ls.get('flatPicksAll');if(localAll&&typeof localAll==='object')for(const k of Object.keys(localAll)){const c=clean(localAll[k]);if(c.name)people[key(c.name)]=c}
+
+function allDishes(){
+ const sug=[];
+ for(const p of Object.values(people))for(const i of p.ideas)sug.push([i.id,i.name,'suggested by '+(p.name===me?'you':p.name),i.t===D?D:R,true]);
+ return DISHES.map(g=>[g[0],g[1],g[2]]).concat(sug.length?[['sug','Suggested by flatmates',sug]]:[]);
+}
+function tally(id){const t={l:[],o:[],s:[]};for(const p of Object.values(people)){const v=p.v[id];if(v)t[v].push(p.name===me?'You':p.name)}return t}
+const score=t=>t.l.length*2+t.o.length-t.s.length;
+
+const FILTERS=[['all','All dishes'],['r','With roti'],['d','With rice'],['todo','Not rated yet'],['top','Best rated']];
+$('filters').innerHTML=FILTERS.map(f=>`<button class="f" data-f="${f[0]}" aria-pressed="${f[0]===filter}">${f[1]}</button>`).join('');
+$('filters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;filter=b.dataset.f;document.querySelectorAll('.f').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('names').innerHTML=FLAT.map(n=>`<button class="nb" data-n="${n}">${n}</button>`).join('');
+$('names').addEventListener('click',e=>{const b=e.target.closest('.nb');if(!b)return;me=b.dataset.n;ls.set('flatPicksName',me);$('gate').hidden=true;$('note').value=mine().note;render()});
+
+function rowHTML(d){
+ const[id,name,uses,,isSug]=d,t=tally(id),v=me?mine().v[id]:null;
+ const parts=['l','o','s'].filter(k=>t[k].length).map(k=>`<span class="${k==='l'?'ty':k==='o'?'to':'tn'}"><b>${LBL[k]}</b> · ${esc(t[k].join(', '))}</span>`).join('');
+ const im=IMG[id]?`<img class="pic" data-z="${esc(id)}" src="/img/${id}${IMG[id]}" alt="" loading="lazy" width="76" height="76">`:`<div class="pic ph" aria-hidden="true">${esc(name.charAt(0))}</div>`;
+ return`<div class="row">${im}<div><h3 data-z="${esc(id)}">${esc(name)}${isSug?'<span class="sug">new</span>':''}</h3><div class="uses">${esc(uses)}</div></div>
+ <div class="vote">${['l','o','s'].map(k=>`<button class="vb ${k}" data-id="${esc(id)}" data-v="${k}" aria-pressed="${v===k}">${LBL[k]}</button>`).join('')}</div>
+ ${parts?`<div class="tally">${parts}</div>`:''}</div>`;
+}
+function render(){
+ const groups=allDishes(),flat=groups.flatMap(g=>g[2]);let html='';
+ const my=me?mine():{v:{}},done=flat.filter(d=>my.v[d[0]]).length;
+ if(filter==='top'){
+  const rk=flat.map(d=>[d,score(tally(d[0]))]).filter(x=>Object.values(tally(x[0][0])).some(a=>a.length)).sort((a,b)=>b[1]-a[1]);
+  html=rk.length?`<div class="grp">Ranked: Love 2 points, OK 1, Skip −1</div>`+rk.map(x=>rowHTML(x[0])).join(''):'<p class="empty">No ratings yet.</p>';
+ }else{
+  for(const g of groups){const items=g[2].filter(d=>filter==='all'||(filter==='todo'?!my.v[d[0]]:d[3]===filter));if(items.length)html+=`<div class="grp">${esc(g[1])}</div>`+items.map(rowHTML).join('')}
+  if(!html)html='<p class="empty">You have rated every dish here. Nice.</p>';
+ }
+ $('list').innerHTML=html;
+ $('me').innerHTML=me?`Rating as <b>${esc(me)}</b><button class="lnk" id="chg">Not you?</button><button class="lnk" id="cp">Copy my picks</button><span id="cphint" role="status"></span>`:'';
+ $('prog').textContent=me?`You've rated ${done} of ${flat.length} dishes`:'';
+ $('pfill').style.width=(me&&flat.length?done/flat.length*100:0)+'%';
+ $('who').innerHTML=FLAT.map(n=>{const p=people[key(n)],c=p?Object.keys(p.v).length:0;return`<span>${esc(n)} · ${c?c+' rated':'not yet'}</span>`}).join('');
+ const ns=Object.values(people).filter(p=>p.note.trim()&&p.name!==me);
+ $('notes').innerHTML=ns.length?'<label class="l" style="margin-top:20px">Notes from the others</label>'+ns.map(p=>`<div class="note"><b>${esc(p.name)}</b><p>${esc(p.note)}</p></div>`).join(''):'';
+}
+$('me').addEventListener('click',e=>{if(e.target.id==='chg')$('gate').hidden=false;if(e.target.id==='cp')copyPicks()});
+
+function persist(name){
+ ls.set('flatPicksAll',people);
+ const body=JSON.parse(JSON.stringify(people[key(name)]));
+ saving++;writing=writing.then(()=>fetch('/api/picks',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})).then(r=>{if(!r.ok)throw 0;status('')}).catch(()=>status('Couldn\'t save just now. Your ratings are kept on this phone and will save with your next tap.')).finally(()=>{saving--});
+ return writing;
+}
+let lbList=[],lbIdx=0;
+function lbShow(i){lbIdx=(i+lbList.length)%lbList.length;const d=lbList[lbIdx];$('lbimg').src='/img/lg/'+d[0]+IMG[d[0]];$('lbimg').onerror=function(){this.onerror=null;this.src='/img/'+d[0]+IMG[d[0]]};$('lbt').textContent=d[1];$('lbu').textContent=d[2]}
+function lbOpen(id){lbList=allDishes().flatMap(g=>g[2]).filter(d=>IMG[d[0]]);const i=lbList.findIndex(d=>d[0]===id);if(i<0)return;lbShow(i);$('lb').hidden=false;document.body.style.overflow='hidden';$('lbx').focus()}
+function lbClose(){$('lb').hidden=true;document.body.style.overflow=''}
+$('lbx').addEventListener('click',lbClose);$('lbp').addEventListener('click',()=>lbShow(lbIdx-1));$('lbn').addEventListener('click',()=>lbShow(lbIdx+1));
+$('lb').addEventListener('click',e=>{if(e.target.id==='lb'||e.target.classList.contains('lbmid'))lbClose()});
+let tx=null;$('lb').addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});$('lb').addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>50)lbShow(lbIdx+(dx<0?1:-1))});
+document.addEventListener('keydown',e=>{if($('lb').hidden)return;if(e.key==='Escape')lbClose();else if(e.key==='ArrowRight')lbShow(lbIdx+1);else if(e.key==='ArrowLeft')lbShow(lbIdx-1)});
+$('list').addEventListener('click',e=>{
+ const z=e.target.closest('[data-z]');if(z){lbOpen(z.dataset.z);return}
+ const b=e.target.closest('.vb');if(!b)return;
+ if(!me){$('gate').hidden=false;return}
+ const m=mine(),id=b.dataset.id,v=b.dataset.v;
+ if(m.v[id]===v)delete m.v[id];else m.v[id]=v;
+ render();persist(me);
+});
+$('sform').addEventListener('submit',e=>{
+ e.preventDefault();const n=$('sname').value.trim();
+ if(!me){$('gate').hidden=false;return}
+ if(!n){$('shint').textContent='Type a dish name first.';return}
+ mine().ideas.push({id:'s-'+key(me)+'-'+Date.now().toString(36),name:n.slice(0,60),t:$('stype').value==='d'?D:R});
+ $('sname').value='';$('shint').textContent='Added. Rate it in the list above.';render();persist(me);
+});
+let nt=null;
+$('note').addEventListener('input',()=>{if(!me)return;clearTimeout(nt);$('nhint').textContent='Saving…';nt=setTimeout(()=>{mine().note=$('note').value.slice(0,600);render();persist(me).then(()=>{$('nhint').textContent='Saved'})},900)});
+
+function copyPicks(){
+ const m=mine(),names=Object.fromEntries(allDishes().flatMap(g=>g[2]).map(d=>[d[0],d[1]]));
+ const by=k=>Object.entries(m.v).filter(([,v])=>v===k).map(([id])=>names[id]).filter(Boolean).join(', ')||'—';
+ const txt=`Dish picks from ${m.name}\nLove: ${by('l')}\nOK: ${by('o')}\nSkip: ${by('s')}`+(m.ideas.length?`\nSuggested: ${m.ideas.map(i=>i.name).join(', ')}`:'')+(m.note.trim()?`\nNote: ${m.note.trim()}`:'');
+ navigator.clipboard.writeText(txt).then(()=>{$('cphint').textContent='Copied'},()=>{$('cphint').textContent='Copy blocked'});
+}
+if(!me)$('gate').hidden=false;else $('note').value=mine().note;
+render();
+
+async function load(){
+ try{
+  const r=await fetch('/api/picks',{cache:'no-store'});if(!r.ok)throw 0;
+  const {people:srv}=await r.json();const next={};
+  for(const k of Object.keys(srv||{})){const c=clean(srv[k]);if(c.name)next[key(c.name)]=c}
+  // my own edits on this phone win while they are being saved, or if the server has none yet
+  if(me&&people[key(me)]){const loc=people[key(me)],has=Object.keys(loc.v).length||loc.ideas.length||loc.note;
+   if(saving>0)next[key(me)]=loc;
+   else if(pendingFirst&&!next[key(me)]&&has){next[key(me)]=loc;persist(me)}}
+  pendingFirst=false;people=next;ls.set('flatPicksAll',people);
+  if(me&&document.activeElement!==$('note'))$('note').value=mine().note;
+  status('');render();
+ }catch(e){status('Can\'t reach the saved ratings right now. Your taps are kept on this phone.')}
+}
+let pendingFirst=true,saving=0;
+load();setInterval(()=>{if(!document.hidden)load()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+}
+</script>
+</body>
+</html>

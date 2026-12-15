@@ -1,0 +1,272 @@
+{
+ "matar-paneer": {
+  "title": "Mattar paneer",
+  "page": "https://en.wikipedia.org/wiki/Matar_paneer",
+  "ext": ".jpg"
+ },
+ "kadai-paneer": {
+  "title": "Kadai paneer",
+  "page": "https://en.wikipedia.org/wiki/Kadai_paneer",
+  "ext": ".jpg"
+ },
+ "paneer-butter": {
+  "title": "Paneer makhani",
+  "page": "https://en.wikipedia.org/wiki/Paneer_makhani",
+  "ext": ".jpg"
+ },
+ "palak-paneer": {
+  "title": "Palak paneer",
+  "page": "https://en.wikipedia.org/wiki/Palak_paneer",
+  "ext": ".jpg"
+ },
+ "paneer-bhurji": {
+  "title": "File:Homemade Paneer Bhurji.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Homemade_Paneer_Bhurji.jpg",
+  "ext": ".jpg"
+ },
+ "aloo-gobhi": {
+  "title": "Aloo gobi",
+  "page": "https://en.wikipedia.org/wiki/Aloo_gobhi",
+  "ext": ".jpg"
+ },
+ "aloo-matar": {
+  "title": "Aloo mattar",
+  "page": "https://en.wikipedia.org/wiki/Aloo_mutter",
+  "ext": ".jpg"
+ },
+ "jeera-aloo": {
+  "title": "Jeera aloo",
+  "page": "https://en.wikipedia.org/wiki/Jeera_aloo",
+  "ext": ".jpg"
+ },
+ "aloo-beans": {
+  "title": "File:Beans (9608004870).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Beans_(9608004870).jpg",
+  "ext": ".jpg"
+ },
+ "aloo-capsicum": {
+  "title": "File:Chilly Capsicum Potato.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Chilly_Capsicum_Potato.JPG",
+  "ext": ".jpg"
+ },
+ "aloo-palak": {
+  "title": "Saag aloo",
+  "page": "https://en.wikipedia.org/wiki/Saag",
+  "ext": ".jpg"
+ },
+ "dum-aloo": {
+  "title": "Dum aloo",
+  "page": "https://en.wikipedia.org/wiki/Dum_aloo",
+  "ext": ".jpg"
+ },
+ "mix-veg": {
+  "title": "File:Mix veg with garlic kulcha.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Mix_veg_with_garlic_kulcha.jpg",
+  "ext": ".jpg"
+ },
+ "gajar-matar": {
+  "title": "File:Chapathi with carrot fry.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chapathi_with_carrot_fry.jpg",
+  "ext": ".jpg"
+ },
+ "cabbage-matar": {
+  "title": "File:Foogath (2360790349).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Foogath_(2360790349).jpg",
+  "ext": ".jpg"
+ },
+ "capsicum-besan": {
+  "title": "File:Jhunka Bhakri Marathi Food by Dr. Raju Kasambe DSCN0221 (8).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Jhunka_Bhakri_Marathi_Food_by_Dr._Raju_Kasambe_DSCN0221_(8).jpg",
+  "ext": ".jpg"
+ },
+ "broccoli": {
+  "title": "Broccoli",
+  "page": "https://en.wikipedia.org/wiki/Broccoli",
+  "ext": ".jpg"
+ },
+ "chole": {
+  "title": "Chana masala",
+  "page": "https://en.wikipedia.org/wiki/Chana_masala",
+  "ext": ".jpg"
+ },
+ "kala-chana": {
+  "title": "File:Chana-masala 2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chana-masala_2.jpg",
+  "ext": ".jpg"
+ },
+ "bharwa": {
+  "title": "File:Bharwa-baingan-recipe.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bharwa-baingan-recipe.jpg",
+  "ext": ".jpg"
+ },
+ "aloo-baingan": {
+  "title": "File:Aloo aur Baingan ki sabzi.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Aloo_aur_Baingan_ki_sabzi.jpg",
+  "ext": ".jpg"
+ },
+ "kaddu": {
+  "title": "File:Pumpkin Curry (Kaddu Ki Sabzi).JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Pumpkin_Curry_(Kaddu_Ki_Sabzi).JPG",
+  "ext": ".jpg"
+ },
+ "beans-poriyal": {
+  "title": "File:Beans poriyal.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Beans_poriyal.JPG",
+  "ext": ".jpg"
+ },
+ "dal-makhani": {
+  "title": "Dal makhani",
+  "page": "https://en.wikipedia.org/wiki/Dal_makhani",
+  "ext": ".jpg"
+ },
+ "rajma-chawal": {
+  "title": "Rajma",
+  "page": "https://en.wikipedia.org/wiki/Rajma",
+  "ext": ".jpg"
+ },
+ "pulao": {
+  "title": "Pilaf",
+  "page": "https://en.wikipedia.org/wiki/Pilaf",
+  "ext": ".jpg"
+ },
+ "pudina-pulao": {
+  "title": "File:Pudina Thokku The Grand Sweets And Snacks.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pudina_Thokku_The_Grand_Sweets_And_Snacks.jpg",
+  "ext": ".jpg"
+ },
+ "mooli-bhurji": {
+  "title": "File:Daikon.Japan.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Daikon.Japan.jpg",
+  "ext": ".jpg"
+ },
+ "mushroom-matar": {
+  "title": "File:Matar mushroom.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Matar_mushroom.jpg",
+  "ext": ".jpg"
+ },
+ "kadai-mushroom": {
+  "title": "File:Mushroom and Capsicum Kadai curry - sharper and spicier, rich deep flavour. -mycookingadventures -vegcookingadventures (39535227371).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Mushroom_and_Capsicum_Kadai_curry_-_sharper_and_spicier,_rich_deep_flavour._-mycookingadventures_-vegcookingadventures_(39535227371).jpg",
+  "ext": ".jpg"
+ },
+ "soya": {
+  "title": "File:Soya chunks takkali curry.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Soya_chunks_takkali_curry.jpg",
+  "ext": ".jpg"
+ },
+ "bhindi-dopyaza": {
+  "title": "File:Bhindi Masala.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bhindi_Masala.jpg",
+  "ext": ".jpg"
+ },
+ "bhindi-fry": {
+  "title": "File:Bhindi fry.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bhindi_fry.jpg",
+  "ext": ".jpg"
+ },
+ "bharta": {
+  "title": "Baingan bharta",
+  "page": "https://en.wikipedia.org/wiki/Baingan_bharta",
+  "ext": ".jpg"
+ },
+ "kadhi-chawal": {
+  "title": "Kadhi",
+  "page": "https://en.wikipedia.org/wiki/Kadhi",
+  "ext": ".jpg"
+ },
+ "khichdi": {
+  "title": "Khichdi",
+  "page": "https://en.wikipedia.org/wiki/Khichdi",
+  "ext": ".jpg"
+ },
+ "bagara": {
+  "title": "File:Bhagare Baingan..JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Bhagare_Baingan..JPG",
+  "ext": ".jpg"
+ },
+ "lauki": {
+  "title": "Calabash",
+  "page": "https://en.wikipedia.org/wiki/Calabash",
+  "ext": ".jpg"
+ },
+ "turai": {
+  "title": "File:Sinqua (5194455432).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sinqua_(5194455432).jpg",
+  "ext": ".jpg"
+ },
+ "tindora": {
+  "title": "File:Ivy gourd fry.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ivy_gourd_fry.jpg",
+  "ext": ".jpg"
+ },
+ "parwal": {
+  "title": "Trichosanthes dioica",
+  "page": "https://en.wikipedia.org/wiki/Trichosanthes_dioica",
+  "ext": ".jpg"
+ },
+ "karela": {
+  "title": "File:Stuffed Karela.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Stuffed_Karela.JPG",
+  "ext": ".jpg"
+ },
+ "gawar": {
+  "title": "File:Gawar Phali With Aaloo (Guar Bean With Potatoes).JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Gawar_Phali_With_Aaloo_(Guar_Bean_With_Potatoes).JPG",
+  "ext": ".jpg"
+ },
+ "broad-beans": {
+  "title": "File:\u0c1a\u0c3f\u0c15\u0c4d\u0c15\u0c41\u0c21\u0c41\u0c15\u0c3e\u0c2f \u0c2a\u0c4b\u0c2a\u0c41 \u0c15\u0c42\u0c30 (3).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:%E0%B0%9A%E0%B0%BF%E0%B0%95%E0%B1%8D%E0%B0%95%E0%B1%81%E0%B0%A1%E0%B1%81%E0%B0%95%E0%B0%BE%E0%B0%AF_%E0%B0%AA%E0%B1%8B%E0%B0%AA%E0%B1%81_%E0%B0%95%E0%B1%82%E0%B0%B0_(3).jpg",
+  "ext": ".jpg"
+ },
+ "dal-tadka": {
+  "title": "File:Dal tadka and naan.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dal_tadka_and_naan.jpg",
+  "ext": ".jpg"
+ },
+ "dal-fry": {
+  "title": "File:Dal Tadka-Delhi.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dal_Tadka-Delhi.jpg",
+  "ext": ".jpg"
+ },
+ "moong-dal": {
+  "title": "File:Dal Tadaka1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dal_Tadaka1.jpg",
+  "ext": ".jpg"
+ },
+ "masoor-dal": {
+  "title": "File:Masoor Dal in Dhaba Style.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Masoor_Dal_in_Dhaba_Style.jpg",
+  "ext": ".jpg"
+ },
+ "dal-palak": {
+  "title": "File:Palak Dal Bhaji from Nagpur.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Palak_Dal_Bhaji_from_Nagpur.JPG",
+  "ext": ".jpg"
+ },
+ "lauki-chana-dal": {
+  "title": "File:Lauki Chana Dal Recipe From North Indian Cuisine By Sonia Goyal.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lauki_Chana_Dal_Recipe_From_North_Indian_Cuisine_By_Sonia_Goyal.jpg",
+  "ext": ".jpg"
+ },
+ "tomato-pappu": {
+  "title": "File:Boiled yellow lentil tomato ginger garlic.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Boiled_yellow_lentil_tomato_ginger_garlic.jpg",
+  "ext": ".jpg"
+ },
+ "amla-pappu": {
+  "title": "File:Amla 3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Amla_3.jpg",
+  "ext": ".jpg"
+ },
+ "sambar": {
+  "title": "Sambar (dish)",
+  "page": "https://en.wikipedia.org/wiki/Sambar_(dish)",
+  "ext": ".jpg"
+ },
+ "rasam": {
+  "title": "Rasam (dish)",
+  "page": "https://en.wikipedia.org/wiki/Rasam_(dish)",
+  "ext": ".jpg"
+ }
+}

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat Menu</title>
+<meta name="claude:search" content="A two-week lunch and dinner menu for a shared flat, shown as a fridge-style week card with today's meals on top. Tap any meal to swap it for another approved dish; swaps are shared. Also has a shopping list built from the week, a dish list with everyone's votes, protein per day and rules for the cook.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday kitchen sheet for three flatmates and a cook; warm, direct
+   IDEA the week's menu card stuck on the fridge, with a pencil to swap a meal
+   PICTURE the week itself: six days, lunch and dinner tiles, today lit up; today's two meals large in the band
+   COLOUR methi green band, white ground, turmeric for today, carrot for prep and swaps
+   TYPE Rubik + Inter
+   LAYOUT laptop: green band with title + week switch left, today's meals right; tabs; week grid day | lunch | dinner. phone: title, today, tabs, day rows with two tiles */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1712);--ink:light-dark(#14201a,#e9f0eb);--mut:light-dark(#566159,#9fb0a5);--line:light-dark(#e3e8e4,#24332a);--card:light-dark(#f4f7f4,#16221b);--green:light-dark(#1d5a37,#1a4a2f);--gtxt:light-dark(#1d5a37,#8fd0a6);--gink:#f2f8f3;--carrot:light-dark(#c8421a,#ff7a4a);--tur:#f2b134;--tursoft:light-dark(#fff4dc,#2d2512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;font-weight:600;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:6px}h3{font-size:17px}
+.band{padding:clamp(22px,3.5vw,44px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+.top{background:var(--green);color:var(--gink)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);align-items:end}
+.top p{margin:8px 0 0;opacity:.9}
+.seg{display:inline-flex;background:color-mix(in srgb,var(--gink) 14%,transparent);border-radius:12px;padding:4px;margin-top:18px;gap:4px;flex-wrap:wrap}
+.seg button{background:transparent;color:var(--gink);min-height:40px}
+.seg button[aria-pressed=true]{background:var(--gink);color:#14201a}
+.today{background:var(--tursoft);color:var(--ink);border-radius:16px;padding:16px 18px}
+.today .lab{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.today .lab b{color:var(--carrot);font-weight:600}
+.tm{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.tm small{display:block;font-size:13px;color:var(--mut)}
+.tm strong{font:600 clamp(20px,2.4vw,26px)/1.15 Rubik,sans-serif;display:block}
+.tm span{font-size:14px;color:var(--mut)}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px)}
+nav.tabs button{flex:none;background:var(--card);color:var(--ink);border-radius:99px;min-height:40px}
+nav.tabs button[aria-selected=true]{background:var(--green);color:var(--gink)}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;cursor:pointer;background:var(--green);color:var(--gink)}
+button.ghost{background:var(--card);color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--tur);outline-offset:2px}
+.sub{color:var(--mut);margin:0 0 18px;max-width:72ch}
+.bar1{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.msg{font-size:14px;color:var(--carrot);min-height:20px}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row.now{background:var(--tursoft);border-radius:14px;border-color:transparent;padding:12px;margin:0 -12px}
+.dn{font:600 26px/1 Rubik,sans-serif}.dn small{display:block;font:500 13px Inter,sans-serif;color:var(--mut);margin-top:6px}
+.now .dn small{color:var(--carrot)}
+.tile{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;background:var(--card);border-radius:12px;padding:12px 14px;cursor:pointer;border:1px solid transparent;min-height:92px}
+.now .tile{background:var(--bg)}
+.tile:hover{border-color:var(--line)}.tile:focus-visible{outline:3px solid var(--tur);outline-offset:2px}
+.tile .k{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+.tile .k i{font-style:normal;color:var(--gtxt);font-weight:600;white-space:nowrap}
+.tile b{font:600 17px/1.2 Rubik,sans-serif}
+.tile .s{font-size:14px;color:var(--mut)}
+.tile .sw{font-size:13px;color:var(--carrot);margin-top:auto}
+.rice{display:inline-block;font-size:12px;padding:0 7px;border-radius:99px;background:color-mix(in srgb,var(--tur) 35%,transparent);color:var(--ink)}
+.prep{grid-column:2/-1;font-size:14px;color:var(--carrot)}
+.off{grid-column:2/-1;background:transparent;border:1px dashed var(--line);border-radius:12px;padding:12px 14px;color:var(--mut)}
+.off b{color:var(--ink);font-family:Rubik,sans-serif}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.grp{margin-bottom:18px}.grp h3{font:600 15px Inter,sans-serif;color:var(--mut);margin-bottom:4px}
+label.it{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}
+label.it input{width:20px;height:20px;accent-color:var(--green);flex:none}
+label.it span{flex:1}label.it em{font-style:normal;color:var(--mut);white-space:nowrap;font-size:15px}
+label.it input:checked+span{text-decoration:line-through;color:var(--mut)}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:24px}
+.dish{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:10px 12px}
+.dish b{font:600 16px/1.2 Rubik,sans-serif;display:block}.dish small{color:var(--mut);font-size:13px}
+.dish button{min-height:40px;padding:0 12px;font-size:14px;flex:none}
+.v{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}
+.v span{width:20px;height:20px;border-radius:6px;font:600 11px/20px Inter,sans-serif;text-align:center}
+.v .l{background:var(--green);color:var(--gink)}.v .o{border:1px solid var(--mut);color:var(--mut);line-height:18px}.v .s{border:1px solid var(--carrot);color:var(--carrot);text-decoration:line-through;line-height:18px}.v .n{border:1px dashed var(--line);color:var(--mut);line-height:18px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:0 0 18px;align-items:center}
+.pb{display:grid;grid-template-columns:44px minmax(0,1fr) 86px;gap:12px;align-items:center;margin-bottom:8px}
+.pbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--line)}
+.pbar i{display:block;height:100%}.pbar .a{background:var(--green)}.pbar .b{background:var(--tur)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600;font-size:14px}
+ol.rules{padding-left:22px;max-width:75ch}ol.rules li{margin-bottom:10px}
+.note{font-size:14px;color:var(--mut)}
+.banner{background:var(--tursoft);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:14px}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:min(80vh,720px);background:var(--bg);color:var(--ink);box-shadow:0 10px 40px rgb(0 0 0/.25)}
+dialog::backdrop{background:rgb(10 20 14/.5)}
+.dh{position:sticky;top:0;background:var(--bg);padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:start}
+.dh small{display:block;color:var(--mut);font-size:14px}
+.db{padding:10px 18px 18px}
+.opt{all:unset;box-sizing:border-box;display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:52px}
+.opt:hover,.opt:focus-visible{background:var(--card)}.opt:focus-visible{outline:3px solid var(--tur)}
+.opt.cur{background:var(--tursoft)}
+.opt b{font:600 16px/1.2 Rubik,sans-serif}.opt small{display:block;color:var(--mut);font-size:13px}
+.who{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+[hidden]{display:none!important}
+.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:26px}
+.rc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden}
+.rc:focus-visible{outline:3px solid var(--tur)}.rc:hover b{text-decoration:underline}
+.rc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--line)}
+.rc span{padding:10px 12px 12px;display:block}.rc b{font:600 16px/1.2 Rubik,sans-serif;display:block}.rc small{color:var(--mut);font-size:13px}
+.vid{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;margin-bottom:14px}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.rec h3{margin:16px 0 6px;font-size:16px}.rec ul,.rec ol{margin:0;padding-left:20px}.rec li{margin-bottom:6px}
+.rec .tip{background:var(--tursoft);border-radius:10px;padding:10px 12px;margin-top:14px;font-size:15px}
+.wa{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--green);color:var(--gink);text-decoration:none;font-weight:500;margin-top:14px}
+.rl{all:unset;cursor:pointer}.rl:hover strong,.rl:focus-visible strong{text-decoration:underline}.rl:focus-visible{outline:3px solid var(--tur)}
+.optrec{all:unset;box-sizing:border-box;display:flex;width:100%;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer;background:var(--card);margin-bottom:10px;font-weight:600}
+@media(max-width:860px){.head,.two{grid-template-columns:1fr}}
+@media(max-width:600px){
+ .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.dn{grid-column:1/-1;font-size:22px;display:flex;gap:10px;align-items:baseline}.dn small{margin:0}
+ .prep,.off{grid-column:1/-1}.row.now{margin:0 -8px;padding:10px 8px}
+ .tile{padding:10px 11px}.tile b{font-size:16px}
+ dialog{margin:0;inset:auto 0 0 0;border-radius:18px 18px 0 0;width:100vw;max-width:100vw;max-height:85vh}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap head">
+ <div>
+  <h1>Flat menu</h1>
+  <p id="wkLine">Lunch and dinner, Monday to Saturday</p>
+  <div class="seg" role="group" aria-label="Which week"><button id="bThis" aria-pressed="true">This week</button><button id="bNext" aria-pressed="false">Next week</button></div>
+ </div>
+ <div class="today" id="today" aria-live="polite"></div>
+</div></header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+ <button role="tab" data-t="week" aria-selected="true">Week</button>
+ <button role="tab" data-t="recipes" aria-selected="false">Recipes</button>
+ <button role="tab" data-t="dishes" aria-selected="false">Swap dishes</button>
+ <button role="tab" data-t="shop" aria-selected="false">Shopping list</button>
+ <button role="tab" data-t="health" aria-selected="false">Protein</button>
+ <button role="tab" data-t="cook" aria-selected="false">Cook's rules</button>
+</nav>
+
+<main>
+<section class="band" data-p="week"><div class="wrap">
+ <div id="localNote" class="banner" hidden></div>
+ <div class="bar1"><p class="sub" style="margin:0">Tap any meal to swap it. Swaps apply to that week only and everyone sees them.</p>
+  <div><button class="ghost" id="cpWeek">Copy for WhatsApp</button> <span class="msg" id="m1" role="status"></span></div></div>
+ <div id="days"></div>
+</div></section>
+
+<section class="band" data-p="recipes" hidden><div class="wrap">
+ <h2>Recipe book</h2>
+ <p class="sub">Every dish on our menu, for 3 people, with a short video. Tap a dish to see the recipe and play the video, or send it to the cook on WhatsApp.</p>
+ <div id="recList"></div>
+</div></section>
+
+<section class="band" data-p="dishes" hidden><div class="wrap">
+ <h2>Every approved dish</h2>
+ <p class="sub">Everyone rated these OK or better, or two of you loved them. Tap "Use" to put a dish on a day of the week shown above. Roti dishes and parathas swap into roti slots; dal-rice dishes only into Tue, Thu and Sat dinners.</p>
+ <div class="legend">Votes, Harshit · Ajay · Rajesh: <span class="v"><span class="l">L</span></span> loved <span class="v"><span class="o">O</span></span> OK <span class="v"><span class="s">S</span></span> skip <span class="v"><span class="n">–</span></span> new</div>
+ <div id="dishList"></div>
+</div></section>
+
+<section class="band" data-p="shop" hidden><div class="wrap two">
+ <div>
+  <h2 id="shopTitle">Shopping list</h2>
+  <p class="sub">For 3 people, the 12 cook meals of the week shown, swaps included. Ticks stay on this phone.</p>
+  <div class="bar1"><div><button id="cpShop">Copy list</button> <button class="ghost" id="clr">Clear ticks</button></div><span class="msg" id="m2" role="status"></span></div>
+  <div id="list"></div>
+ </div>
+ <div>
+  <h2>Every week</h2>
+  <p class="sub">Basics the menu leans on. Check stock before ordering.</p>
+  <div id="basics"></div>
+ </div>
+</div></section>
+
+<section class="band" data-p="health" hidden><div class="wrap two">
+ <div>
+  <h2>Protein from the cook's meals</h2>
+  <p class="sub">Per person, lunch + dinner, against a 65 g daily target (ICMR-NIN: 0.83–1 g per kg for a 70 kg man).</p>
+  <div class="legend"><span class="v"><span class="l" style="width:14px;height:14px"></span></span> lunch + dinner <span class="v"><span style="width:14px;height:14px;background:var(--tur);border-radius:6px"></span></span> left for breakfast and snacks</div>
+  <div id="bars"></div>
+ </div>
+ <div>
+  <h2>Closing the gap</h2>
+  <p class="sub">The meals give about 32–44 g. Breakfast and snacks carry the rest.</p>
+  <div style="overflow-x:auto"><table><thead><tr><th>Add</th><th class="num">Protein</th></tr></thead><tbody>
+   <tr><td>Oats 50 g + milk 250 ml + almonds and walnuts</td><td class="num">18–20 g</td></tr>
+   <tr><td>1 scoop whey</td><td class="num">~24 g</td></tr>
+   <tr><td>Bowl of curd (200 g)</td><td class="num">7 g</td></tr>
+   <tr><td>Handful roasted chana or peanuts (40 g)</td><td class="num">8–10 g</td></tr>
+   <tr><td>2 besan or moong chillas</td><td class="num">12 g</td></tr>
+  </tbody></table></div>
+  <p class="note">Iron and B12 are the usual gaps on a veg diet: lemon on dal and greens helps iron, keep tea an hour away from meals, and get B12 checked once a year. A few walnuts or a spoon of flaxseed a day covers omega-3. Protein values are estimates from standard Indian food tables.</p>
+ </div>
+</div></section>
+
+<section class="band" data-p="cook" hidden><div class="wrap">
+ <h2>Rules for the cook</h2>
+ <ol class="rules">
+  <li><b>One dish per meal.</b> Roti meal = one sabzi + roti, or parathas. Rice meal = dal or kadhi + rice. Never rice and roti together.</li>
+  <li><b>No rice at lunch.</b> Rice only at dinner on Tuesday, Thursday and Saturday.</li>
+  <li><b>Paneer</b>: about 100 g per person per paneer dish (300 g for 3). That is where most of the protein comes from.</li>
+  <li><b>Dal on rice nights, thick.</b> About 40 g raw dal per person. Thin, watery dal loses the protein.</li>
+  <li><b>Soak the night before</b>: rajma, chole and dal makhani (whole urad), 8–10 hours. Pressure-cook rajma at least 5–6 whistles. The week view shows each soak on the day before.</li>
+  <li><b>Rotis</b>: 3 per person (about 30 g atta each). <b>Parathas</b>: 2 per person, on tawa with 1 tsp ghee each, always with dahi.</li>
+  <li><b>Oil</b>: 2 tablespoons for a sabzi for 3. Kurkuri bhindi: shallow-fry or air-fry.</li>
+  <li><b>Salad with lunch</b>: cucumber, carrot, mooli, onion, tomato, lemon.</li>
+  <li><b>Sunday is off.</b></li>
+ </ol>
+</div></section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dT"><div class="dh"><div><h2 id="dT" style="font-size:20px"></h2><small id="dS"></small></div><button class="ghost" id="dX" aria-label="Close">Close</button></div><div class="db" id="dB"></div></dialog>
+
+<script src="recipes.js"></script>
+<script>
+{
+// id: [name, kind r=roti sabzi p=paratha c=rice, protein g/person, votes H A R, side, ingredients for 3, soak]
+const D={
+'kadai-paneer':['Kadai paneer','r',25,'LLL','3 roti',[['Paneer',300],['Capsicum',2]]],
+'matar-paneer':['Matar paneer','r',25,'LLL','3 roti',[['Paneer',300],['Green peas, shelled',250]]],
+'pbm':['Paneer butter masala','r',24,'LLL','3 roti',[['Paneer',300],['Butter',25],['Fresh cream',100]]],
+'paneer-bhurji':['Paneer bhurji','r',24,'LLL','3 roti',[['Paneer',300],['Capsicum',1]]],
+'palak-paneer':['Palak paneer','r',24,'LLO','3 roti',[['Paneer',300],['Palak',3]]],
+'chole':['Chole chawal','c',23,'LLL','Rice · onion-mooli salad',[['Kabuli chana',200],['Mooli',1]],1],
+'gajar-matar':['Gajar matar','r',15,'LLL','',[['Carrot',500],['Green peas, shelled',250]]],
+'bhindi-do-pyaza':['Bhindi do pyaza','r',14,'LLL','',[['Bhindi',750]]],
+'kurkuri-bhindi':['Kurkuri bhindi','r',14,'LOL','',[['Bhindi',750],['Besan',50]]],
+'mix-veg':['Mix veg','r',14,'OLL','',[['Carrot',200],['Green peas, shelled',200],['French beans',200],['Cauliflower',.5]]],
+'gawar':['Gawar sabzi','r',14,'OLL','',[['Gawar',500]]],
+'kaddu':['Khatta-meetha kaddu','r',12,'OLL','',[['Yellow pumpkin',750]]],
+'thori':['Thori (turai) sabzi','r',13,'LOL','',[['Thori (turai)',750]]],
+'aloo-gobhi':['Aloo gobhi','r',14,'LOO','',[['Cauliflower',1],['Potato',500]]],
+'aloo-matar':['Aloo matar','r',15,'LOO','',[['Potato',500],['Green peas, shelled',250]]],
+'patta-gobhi':['Patta gobhi matar','r',14,'OOL','',[['Cabbage',1],['Green peas, shelled',200]]],
+'shimla-besan':['Shimla mirch besan','r',16,'OOL','',[['Capsicum',4],['Besan',100]]],
+'karela':['Karela fry','r',12,'LOO','',[['Karela',500]]],
+'kadai-mushroom':['Kadai mushroom','r',17,'SLL','',[['Button mushroom',400],['Capsicum',1]]],
+'soya':['Soya chunk masala','r',25,'SLL','3 roti',[['Soya chunks',150]]],
+'bharwa-baingan':['Bharwa baingan','r',13,'LLS','',[['Small baingan',750]]],
+'lauki':['Lauki sabzi','r',12,'LSL','',[['Lauki',1]]],
+'mooli-bhurji':['Mooli bhurji','r',12,'LSL','',[['Mooli',4]]],
+'paneer-paratha':['Paneer paratha','p',24,'---','2 parathas · dahi',[['Paneer',300]]],
+'aloo-paratha':['Aloo paratha','p',16,'---','2 parathas · dahi · pickle',[['Potato',1000]]],
+'mixveg-paratha':['Mix veg paratha','p',16,'---','2 parathas · dahi',[['Cabbage',.5],['Cauliflower',.5],['Carrot',200]]],
+'rajma':['Rajma chawal','c',22,'LOL','Rice · cucumber raita',[['Rajma',200],['Curd',400],['Cucumber',2]],1],
+'dal-makhani':['Dal makhani','c',20,'LLO','Rice · salad',[['Whole urad',150],['Rajma',50],['Butter',25],['Fresh cream',100]],1],
+'kadhi':['Kadhi chawal','c',15,'LLO','Rice',[['Besan',150],['Curd',500]]],
+'dal-tadka':['Dal tadka','c',18,'LLL','Rice · salad',[['Toor dal',200]]],
+'dal-fry':['Dal fry','c',18,'LLL','Rice · lemon',[['Toor dal',200]]],
+'moong-dal':['Moong dal','c',17,'LOO','Rice · lemon',[['Moong dal',200]]],
+'masoor-dal':['Masoor dal','c',17,'LO-','Rice · lemon',[['Masoor dal',200]]],
+'tamatar-dal':['Tamatar dal (Andhra style)','c',17,'OOO','Rice',[['Toor dal',200]]],
+'lauki-chana-dal':['Lauki chana dal','c',18,'LSL','Rice · lemon',[['Chana dal',150],['Lauki',.5]]],
+'veg-pulao':['Veg pulao','c',14,'LLL','Boondi raita',[['Green peas, shelled',200],['Carrot',200],['French beans',250],['Curd',400],['Boondi',1]]]
+};
+const side=id=>{const x=D[id];return x[4]||(x[1]==='r'?'3 roti · bowl of dahi':'')};
+const ING={Paneer:['Dairy','g'],Curd:['Dairy','g'],Butter:['Dairy','g'],'Fresh cream':['Dairy','ml'],Capsicum:['Vegetables','pc'],'Green peas, shelled':['Vegetables','g'],Palak:['Vegetables','bunch'],Carrot:['Vegetables','g'],Bhindi:['Vegetables','g'],Cauliflower:['Vegetables','pc'],Potato:['Vegetables','g'],Cabbage:['Vegetables','pc'],Gawar:['Vegetables','g'],'Yellow pumpkin':['Vegetables','g'],'Thori (turai)':['Vegetables','g'],Karela:['Vegetables','g'],'Button mushroom':['Vegetables','g'],'Small baingan':['Vegetables','g'],Lauki:['Vegetables','pc'],Mooli:['Vegetables','pc'],'French beans':['Vegetables','g'],Cucumber:['Vegetables','pc'],Rajma:['Dals and grains','g'],'Kabuli chana':['Dals and grains','g'],'Whole urad':['Dals and grains','g'],'Soya chunks':['Dals and grains','g'],'Toor dal':['Dals and grains','g'],'Moong dal':['Dals and grains','g'],'Masoor dal':['Dals and grains','g'],'Chana dal':['Dals and grains','g'],Besan:['Dals and grains','g'],Atta:['Dals and grains','g'],Rice:['Dals and grains','g'],Boondi:['Dals and grains','pack']};
+const BASICS=[['Onion','3 kg'],['Tomato','3 kg'],['Ginger + garlic','150 g each'],['Green chilli','100 g'],['Coriander','3 bunches'],['Curry leaves','1 bunch'],['Lemon','6'],['Salad cucumber + mooli','4 + 2'],['Ghee (if out)','200 g']];
+const PLAN={A:[['kadai-paneer','gajar-matar'],['aloo-gobhi','rajma'],['shimla-besan','mixveg-paratha'],['paneer-bhurji','moong-dal'],['palak-paneer','kurkuri-bhindi'],['paneer-paratha','veg-pulao']],
+ B:[['matar-paneer','gawar'],['gajar-matar','dal-makhani'],['shimla-besan','pbm'],['paneer-bhurji','kadhi'],['kadai-mushroom','aloo-paratha'],['patta-gobhi','dal-tadka']]};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat'],FULL={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
+const FLAT=['Harshit','Ajay','Rajesh'],SL={L:'Lunch',D:'Dinner'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const now=new Date(),dow=(now.getDay()+6)%7;
+const thisMon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow);
+const START=new Date(2026,11,7);
+const SHARED=/vercel\.app$|localhost$|127\.0\.0\.1$/.test(location.hostname);
+let off=0,swaps=SHARED?{}:LS.get('flatMenuSwaps',{}),me=LS.get('flatPicksName',null),tab='week';
+
+function week(o){
+ const mon=new Date(thisMon.getFullYear(),thisMon.getMonth(),thisMon.getDate()+7*o);
+ const idx=Math.round((mon-START)/(7*864e5)),type=((idx%2)+2)%2?'B':'A',key=ymd(mon);
+ const dates=[...Array(7)].map((_,i)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i));
+ const days=DAYS.map((d,i)=>{const m={};['L','D'].forEach((s,j)=>{const base=PLAN[type][i][j],sw=swaps[`${key}|${d}|${s}`];m[s]={id:sw&&D[sw.d]?sw.d:base,base,by:sw&&D[sw.d]?sw.by:null}});return{d,date:dates[i],...m}});
+ return{mon,key,type,dates,days};
+}
+const W=()=>week(off);
+const range=w=>{const a=w.dates[0],b=w.dates[6];return a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MON[b.getMonth()]}`:`${a.getDate()} ${MON[a.getMonth()]} – ${b.getDate()} ${MON[b.getMonth()]}`};
+const votes=v=>`<span class="v" aria-label="Votes">${[...v].map((c,i)=>{const k=c==='L'?'l':c==='O'?'o':c==='S'?'s':'n';const w={l:'loved',o:'OK',s:'skips',n:'not rated'}[k];return`<span class="${k}" title="${FLAT[i]} ${w}">${FLAT[i][0]}</span>`}).join('')}</span>`;
+function preps(w){
+ const out={};
+ w.days.forEach((x,i)=>['L','D'].forEach(s=>{const id=x[s].id;if(!D[id][6])return;const prev=i?DAYS[i-1]:'Sun';(out[prev]=out[prev]||[]).push(`soak ${D[id][0].replace(' chawal','').toLowerCase()} for ${FULL[x.d]} ${SL[s].toLowerCase()}`)}));
+ return out;
+}
+function tile(w,x,s){
+ const m=x[s],d=D[m.id],rice=d[1]==='c';
+ return`<button class="tile" data-day="${x.d}" data-slot="${s}"><span class="k"><span>${SL[s]}${rice?' <span class="rice">rice</span>':''}</span><i>~${d[2]} g</i></span><b>${esc(d[0])}</b><span class="s">${esc(side(m.id))}</span>${m.by?`<span class="sw">Swapped by ${esc(m.by)}</span>`:''}</button>`;
+}
+function renderWeek(){
+ const w=W(),p=preps(w),isThis=off===0;
+ $('wkLine').textContent=`${off?'Next week':'This week'}, ${range(w)} · menu ${w.type}`;
+ $('bThis').setAttribute('aria-pressed',String(off===0));$('bNext').setAttribute('aria-pressed',String(off===1));
+ let h=w.days.map((x,i)=>{const t=isThis&&i===dow;const pr=p[x.d];return`<div class="row${t?' now':''}"><div class="dn">${x.d}<small>${t?'Today':x.date.getDate()+' '+MON[x.date.getMonth()]}</small></div>${tile(w,x,'L')}${tile(w,x,'D')}${pr?`<div class="prep">Tonight: ${esc(pr.join('; '))}</div>`:''}</div>`}).join('');
+ const sunT=isThis&&dow===6;
+ h+=`<div class="row${sunT?' now':''}"><div class="dn">Sun<small>${sunT?'Today':w.dates[6].getDate()+' '+MON[w.dates[6].getMonth()]}</small></div><div class="off"><b>Cook's day off.</b> Order in, or make something quick: paneer bhurji with pav, curd rice, Saturday's leftovers.${p.Sun?` <span style="color:var(--carrot)">Tonight: ${esc(p.Sun.join('; '))} (for the cook).</span>`:''}</div></div>`;
+ $('days').innerHTML=h;
+ // today card
+ const tw=week(0);
+ if(dow===6){const nx=week(1).days[0];$('today').innerHTML=`<div class="lab"><span><b>Today, Sunday</b> · cook's off</span><span>Tomorrow</span></div><div class="tm"><button class="rl" data-rec="${nx.L.id}"><small>Lunch</small><strong>${esc(D[nx.L.id][0])}</strong></button><button class="rl" data-rec="${nx.D.id}"><small>Dinner</small><strong>${esc(D[nx.D.id][0])}</strong></button></div>`}
+ else{const x=tw.days[dow];$('today').innerHTML=`<div class="lab"><span><b>Today, ${FULL[x.d]}</b></span><span>~${D[x.L.id][2]+D[x.D.id][2]} g protein</span></div><div class="tm">${['L','D'].map(s=>`<button class="rl" data-rec="${x[s].id}"><small>${SL[s]}</small><strong>${esc(D[x[s].id][0])}</strong><span>${esc(side(x[s].id))} · recipe</span></button>`).join('')}</div>`}
+}
+function renderDishes(){
+ const g=[['Sabzi with roti','r'],['Parathas','p'],['Rice nights (Tue, Thu, Sat dinner)','c']];
+ $('dishList').innerHTML=g.map(([t,k])=>`<h3 style="margin:6px 0 10px">${t}</h3><div class="dl">${Object.keys(D).filter(id=>D[id][1]===k).map(id=>`<div class="dish"><div><b>${esc(D[id][0])}</b><small>~${D[id][2]} g protein</small>${votes(D[id][3])}</div><button class="ghost" data-use="${id}">Use</button></div>`).join('')}</div>`).join('');
+}
+const fmt=(q,u)=>{if(u==='g'||u==='ml'){const big=u==='g'?'kg':'L';return q>=1000?`${+(q/1000).toFixed(2)} ${big}`:`${q} ${u}`}const fr=q=>{const w=Math.floor(q),r=q-w;return(w||'')+(r>=.5?'½':'')||'½'};return u==='pc'?fr(q):`${fr(q)} ${u}${q>1&&u!=='pack'?'es':''}`.replace('bunches','bunches')};
+function shopping(w){
+ const t={};const add=(n,q)=>{t[n]=(t[n]||0)+q};
+ w.days.forEach(x=>['L','D'].forEach(s=>{const id=x[s].id,d=D[id];d[5].forEach(([n,q])=>add(n,q));if(d[1]==='c')add('Rice',250);else add('Atta',d[1]==='p'?400:300);if(/dahi/.test(side(id)))add('Curd',450)}));
+ const grp={};Object.entries(t).forEach(([n,q])=>{const [g,u]=ING[n];(grp[g]=grp[g]||[]).push([n,fmt(q,u)])});
+ return['Vegetables','Dairy','Dals and grains'].filter(g=>grp[g]).map(g=>[g,grp[g]]);
+}
+function renderShop(){
+ const w=W(),L=shopping(w),tk=LS.get('flatTicks'+w.key,{});
+ $('shopTitle').textContent=`Shopping list, ${range(w)}`;
+ $('list').innerHTML=L.map(([g,its])=>`<div class="grp"><h3>${g}</h3>${its.map(([n,q])=>`<label class="it"><input type="checkbox" data-k="${esc(n)}"${tk[n]?' checked':''}><span>${esc(n)}</span><em>${esc(q)}</em></label>`).join('')}</div>`).join('');
+ $('basics').innerHTML=`<div class="grp">${BASICS.map(([n,q])=>`<label class="it"><input type="checkbox" data-k="${esc(n)}"${tk[n]?' checked':''}><span>${esc(n)}</span><em>${esc(q)}</em></label>`).join('')}</div>`;
+}
+function renderHealth(){
+ const w=W(),T=65;
+ $('bars').innerHTML=w.days.map(x=>{const k=D[x.L.id][2]+D[x.D.id][2],a=Math.min(100,k/T*100);return`<div class="pb"><b>${x.d}</b><div class="pbar"><i class="a" style="width:${a}%"></i><i class="b" style="width:${100-a}%"></i></div><span class="num">${k} g / ${T} g</span></div>`}).join('');
+}
+function render(){renderWeek();renderShop();renderHealth()}
+// sheet
+const dlg=$('dlg');let pending=null;
+function open(title,sub,body){$('dT').textContent=title;$('dS').textContent=sub;$('dB').innerHTML=body;dlg.showModal()}
+function askName(){open('Who is swapping?','So the others know who changed it.',`<div class="who">${FLAT.map(n=>`<button data-me="${n}">${n}</button>`).join('')}</div>`)}
+const R=window.RECIPES||{};
+const thumb=id=>R[id]?`https://i.ytimg.com/vi/${R[id].v}/mqdefault.jpg`:'';
+function renderRecipes(){
+ const g=[['Sabzi with roti','r'],['Parathas','p'],['Rice nights','c']];
+ $('recList').innerHTML=g.map(([t,k])=>`<h3 style="margin:6px 0 10px">${t}</h3><div class="rg">${Object.keys(D).filter(id=>D[id][1]===k&&R[id]).map(id=>`<button class="rc" data-rec="${id}"><img loading="lazy" alt="" src="${thumb(id)}"><span><b>${esc(D[id][0])}</b><small>${esc(R[id].time)} · ${esc(R[id].len)} video, ${esc(R[id].lang)}</small></span></button>`).join('')}</div>`).join('')+(R['boondi-raita']?`<h3 style="margin:6px 0 10px">Sides</h3><div class="rg"><button class="rc" data-rec="boondi-raita"><img loading="lazy" alt="" src="${thumb('boondi-raita')}"><span><b>Boondi raita</b><small>${esc(R['boondi-raita'].time)}</small></span></button></div>`:'');
+}
+function recipeSheet(id){
+ const r=R[id];if(!r)return;const name=D[id]?D[id][0]:'Boondi raita';
+ const link=`https://www.youtube.com/watch?v=${r.v}`;
+ const msg=`*${name}* (3 logon ke liye)\n\nSaman:\n${r.ing.map(x=>'- '+x).join('\n')}\n\nVideo: ${link}\n\nDhyan rakhein: ${r.tip}`;
+ open(name,`${r.time} · for 3 people · video by ${r.ch} (${r.lang})`,`<div class="rec"><div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${r.v}?rel=0" title="${esc(name)} video" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div><a href="${link}" target="_blank" rel="noopener" style="font-size:14px;color:var(--gtxt)">Open on YouTube</a><div class="tip"><b>Most important:</b> ${esc(r.tip)}</div><h3>Ingredients</h3><ul>${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h3>Method</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Send to cook on WhatsApp</a></div>`);
+}
+function slotSheet(day,s){
+ const w=W(),x=w.days.find(y=>y.d===day),m=x[s],kind=D[m.base][1]==='c'?'c':'r';
+ const ids=Object.keys(D).filter(id=>kind==='c'?D[id][1]==='c':D[id][1]!=='c').sort((a,b)=>(a===m.id?-1:b===m.id?1:0)||score(b)-score(a));
+ open(`${FULL[day]} ${SL[s].toLowerCase()}`,`${range(w)} · ${kind==='c'?'rice night: dal or rice dishes only':'roti slot: sabzi or paratha'}`,
+ `<button class="optrec" data-rec="${m.id}">▶ Recipe and video: ${esc(D[m.id][0])}</button><h3 style="margin:6px 0 4px;font-size:15px;color:var(--mut)">Or swap it for</h3>`+(m.by?`<button class="opt" data-pick="${m.base}" data-day="${day}" data-slot="${s}"><span><b>Back to plan: ${esc(D[m.base][0])}</b><small>Undo ${esc(m.by)}'s swap</small></span></button>`:'')+
+ ids.map(id=>`<button class="opt${id===m.id?' cur':''}" data-pick="${id}" data-day="${day}" data-slot="${s}"><span><b>${esc(D[id][0])}</b><small>${id===m.id?'On the menu now · ':''}~${D[id][2]} g protein</small></span>${votes(D[id][3])}</button>`).join(''));
+}
+const score=id=>[...D[id][3]].reduce((a,c)=>a+(c==='L'?2:c==='O'?1:c==='S'?-3:1),0);
+function useSheet(id){
+ const w=W(),kind=D[id][1]==='c'?'c':'r';
+ const slots=[];w.days.forEach(x=>['L','D'].forEach(s=>{if((D[x[s].base][1]==='c')===(kind==='c'))slots.push([x,s])}));
+ open(`Put ${D[id][0]} on…`,range(w),slots.map(([x,s])=>`<button class="opt${x[s].id===id?' cur':''}" data-pick="${id}" data-day="${x.d}" data-slot="${s}"><span><b>${FULL[x.d]} ${SL[s].toLowerCase()}</b><small>Now: ${esc(D[x[s].id][0])}</small></span></button>`).join(''));
+}
+async function save(day,s,id){
+ const w=W(),k=`${w.key}|${day}|${s}`,x=w.days.find(y=>y.d===day),dish=id===x[s].base?null:id;
+ if(dish)swaps[k]={d:dish,by:me,at:new Date().toISOString()};else delete swaps[k];
+ render();dlg.close();
+ if(!SHARED){LS.set('flatMenuSwaps',swaps);return}
+ try{const r=await fetch('/api/menu',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({week:w.key,day,slot:s,dish,by:me})});const j=await r.json();if(!r.ok)throw new Error(j.error);swaps=j.swaps;render();flash('m1','Saved for everyone')}catch(e){flash('m1','Could not save, try again')}
+}
+async function load(){if(!SHARED||document.hidden||dlg.open)return;try{const r=await fetch('/api/menu',{cache:'no-store'});if(r.ok){const n=(await r.json()).swaps||{};if(JSON.stringify(n)!==JSON.stringify(swaps)){swaps=n;render()}}}catch(e){}}
+const flash=(m,t)=>{$(m).textContent=t;setTimeout(()=>$(m).textContent='',2500)};
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.classList.contains('tile')){pending=null;slotSheet(t.dataset.day,t.dataset.slot)}
+ else if(t.dataset.rec){if(dlg.open)dlg.close();recipeSheet(t.dataset.rec)}
+ else if(t.dataset.use){useSheet(t.dataset.use)}
+ else if(t.dataset.pick){const a=[t.dataset.day,t.dataset.slot,t.dataset.pick];if(!me){pending=a;askName()}else save(...a)}
+ else if(t.dataset.me){me=t.dataset.me;LS.set('flatPicksName',me);if(pending){const a=pending;pending=null;save(...a)}else dlg.close()}
+ else if(t.dataset.t){tab=t.dataset.t;document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b===t)));document.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!==tab);history.replaceState(null,'','#'+tab)}
+});
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('close',()=>{if(!dlg.open)$('dB').innerHTML=''});
+$('dX').addEventListener('click',()=>dlg.close());
+$('bThis').addEventListener('click',()=>{off=0;render()});
+$('bNext').addEventListener('click',()=>{off=1;render()});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const key='flatTicks'+W().key,tk=LS.get(key,{});tk[k]=e.target.checked;LS.set(key,tk)});
+$('clr').addEventListener('click',()=>{LS.set('flatTicks'+W().key,{});renderShop()});
+const copy=(txt,m)=>{navigator.clipboard.writeText(txt).then(()=>flash(m,'Copied'),()=>flash(m,'Copy blocked'))};
+$('cpWeek').addEventListener('click',()=>{const w=W();copy(`*Flat menu, ${range(w)}*\n`+w.days.map(x=>`*${x.d}*: ${D[x.L.id][0]} | ${D[x.D.id][0]}`).join('\n')+`\n*Sun*: cook off\n\nSwap a meal: ${SHARED?location.origin:'https://flat-dish-picks.vercel.app'}/menu/`,'m1')});
+$('cpShop').addEventListener('click',()=>{const w=W();copy(`*Shopping, ${range(w)}*\n`+shopping(w).map(([g,its])=>`*${g}*\n`+its.map(([n,q])=>`- ${n}: ${q}`).join('\n')).join('\n\n'),'m2')});
+if(!SHARED){$('localNote').hidden=false;$('localNote').textContent='Swaps made here stay on this device. Use the shared link (flat-dish-picks.vercel.app/menu) so everyone sees them.'}
+renderDishes();renderRecipes();render();
+const h0=location.hash.slice(1);if(h0){const b=document.querySelector(`nav.tabs button[data-t="${h0}"]`);if(b)b.click()}
+load();setInterval(load,20000);document.addEventListener('visibilitychange',load);
+}
+</script>
+</body>
+</html>
