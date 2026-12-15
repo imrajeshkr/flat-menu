@@ -31,7 +31,7 @@ const ICON = {
 };
 
 // ---------- state ----------
-const S = { navs:0, rq:'', scan:null, push:null, appLang:LS.get('appLang','en'), user:null, flat:null, members:[], me:null, swaps:{}, out:new Set(), outBy:{}, fridge:new Set(), pantry:{}, ticks:new Set(), prep:{}, activity:[], off:0, sel:null, lang:LS.get('cookLang','hi'), cookView:null };
+const S = { navs:0, rq:'', scan:null, push:null, appLang:LS.get('appLang','en'), user:null, flat:null, members:[], me:null, swaps:{}, out:new Set(), outBy:{}, fridge:new Set(), pantry:{}, cooked:{}, ticks:new Set(), prep:{}, activity:[], off:0, sel:null, lang:LS.get('cookLang','hi'), cookView:null };
 
 // ---------- menu maths ----------
 const today = () => new Date();
@@ -301,6 +301,7 @@ function describe(a){
   if (a.kind === 'shop') return `${esc(a.by_name||'Someone')} ticked ${d.n||''} item${d.n===1?'':'s'} on the shopping list`;
   if (a.kind === 'fridge') return `${esc(a.by_name||'Someone')} scanned the kitchen: ${d.n||0} item${d.n===1?'':'s'} updated`;
   if (a.kind === 'receipt') return `${esc(a.by_name||'Someone')} added a bill: ${esc((d.items||[]).join(', ') || `${d.n||0} items`)}`;
+  if (a.kind === 'cooked') return `Cook made ${d.slot==='L'?'lunch':'dinner'}: ${esc(name(d.dish||''))}`;
   if (a.kind === 'join') return `${esc(a.by_name||'Someone')} joined the flat`;
   return esc(a.kind);
 }
@@ -532,32 +533,78 @@ async function loadCook(){
   if (error || !data) { $('#app').innerHTML = `<div class="load">यह लिंक काम नहीं कर रहा। This link isn't valid.</div>`; return; }
   S.swaps = {}; (data.swaps||[]).forEach(r => S.swaps[`${r.week}|${r.day}|${r.slot}`] = { d: r.dish, by: r.by_name || '' });
   S.out = new Set(data.out || []); S.prep = {}; (data.prep||[]).forEach(p => S.prep[p.for] = p);
+  S.pantry = {}; (data.pantry||[]).forEach(r => S.pantry[r.item] = r);
+  S.cooked = {}; (data.cooked||[]).forEach(c => S.cooked[`${c.for}|${c.slot}`] = c);
   render();
 }
 function cookScreen(){
-  const hi = S.lang === 'hi', d = dow(), v = S.sel?.cook || (today().getHours() >= 15 ? 'D' : 'L');
-  let w = week(0), di = d, sunday = d === 6;
-  if (v === 'K' || sunday){ const t = tomorrowMeals(); if (t.meals.length){ w = t.meals[0].w; di = t.meals[0].di; } }
-  const slot = v === 'K' || sunday ? (S.sel?.kslot || 'L') : v;
-  const m = meal(w, di, slot), r = R[m.id], dname = hi ? (HI_DISH[m.id] || name(m.id)) : name(m.id);
-  const isTomorrow = v === 'K' || sunday;
-  const when = isTomorrow ? (hi ? `कल ${slot==='L'?'दोपहर':'रात'} · ${HI_DAY[m.day]}` : `Tomorrow ${SL[slot].toLowerCase()} · ${FULL[m.day]}`) : (hi ? (slot==='L'?'आज दोपहर · Lunch':'आज रात · Dinner') : `Today's ${SL[slot].toLowerCase()}`);
-  const soakDone = S.prep[ymd(m.date)];
-  const other = meal(w, di, slot === 'L' ? 'D' : 'L');
-  return `<div class="cookhd"><div class="seg2" role="group" aria-label="Which meal">${sunday ? '' : `<button data-act="cv" data-v="L" aria-pressed="${v==='L'}">${hi?'आज दोपहर':'Lunch'}</button><button data-act="cv" data-v="D" aria-pressed="${v==='D'}">${hi?'आज रात':'Dinner'}</button>`}<button data-act="cv" data-v="K" aria-pressed="${isTomorrow}">${hi?'कल':'Tomorrow'}</button><span style="flex:1"></span><button data-act="lang" data-v="hi" aria-pressed="${hi}">हिं</button><button data-act="lang" data-v="en" aria-pressed="${!hi}">En</button></div>
-   ${sunday ? `<p style="margin:0;color:var(--gs)">${hi?'आज छुट्टी है। कल का खाना:':"Today is your day off. Tomorrow:"}</p>` : ''}
-   <div><p style="margin:0;color:var(--gs);font-size:14px">${esc(when)}</p><h1>${esc(dname)}</h1><p style="margin:4px 0 0;color:var(--gs);font-size:14px">${esc(name(m.id))} · ${hi?'3 लोग':'for 3'}${r?` · ${esc(r.time)}`:''}${side(m.id)?` · ${esc(side(m.id))}`:''}</p></div>
-   ${isTomorrow ? `<div class="seg2"><button data-act="ks" data-v="L" aria-pressed="${slot==='L'}">${hi?'दोपहर':'Lunch'}</button><button data-act="ks" data-v="D" aria-pressed="${slot==='D'}">${hi?'रात':'Dinner'}</button></div>` : ''}
+  const hi = S.lang === 'hi', L = (h, e) => hi ? h : e;
+  const d = dow(), sunday = d === 6, tm = tomorrowMeals();
+  const tw = week(0);
+  const dt = today();
+  const MON_HI = ['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
+  const dateTxt = hi ? `${HI_DAY[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dt.getDay()]]}, ${dt.getDate()} ${MON_HI[dt.getMonth()]}` : `${FULL[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dt.getDay()]]}, ${dt.getDate()} ${MON[dt.getMonth()]}`;
+  const dish = id => hi ? (HI_DISH[id] || name(id)) : name(id);
+  const done = m => S.cooked[`${ymd(m.date)}|${m.slot}`];
+  // which meal is open: today's lunch before 3 pm, dinner after; tomorrow when picked (or on Sunday)
+  let v = S.sel?.cook || (sunday ? 'K' : today().getHours() >= 15 ? 'D' : 'L');
+  if (v === 'K' && !tm.meals.length) v = 'D';
+  const m = v === 'K' ? tm.meals[(S.sel?.kslot || 'L') === 'L' ? 0 : 1] : meal(tw, d, v);
+  const isTomorrow = v === 'K', r = R[m.id];
+  const tile = (mm, lab, val) => `<button class="ctile${(val === v && (!isTomorrow || true)) ? ' on' : ''}" data-act="cv" data-v="${val}"${val === 'K' ? ` data-ks="${mm.slot}"` : ''}>
+     ${thumb(mm.id) ? `<img src="${thumb(mm.id)}" alt="">` : ''}<span><small>${lab}</small><b>${esc(dish(mm.id))}</b>${done(mm) ? `<em>✓ ${L('बन गया', 'Cooked')}</em>` : ''}</span></button>`;
+  const tiles = sunday
+    ? `<p class="coff">${L('आज रविवार, छुट्टी है 🙏 कल का खाना:', "Sunday, your day off 🙏 Tomorrow:")}</p><div class="ctiles">${tm.meals.map(mm => tile(mm, mm.slot === 'L' ? L('कल दोपहर', 'Tomorrow lunch') : L('कल रात', 'Tomorrow dinner'), 'K')).join('')}</div>`
+    : `<div class="ctiles">${tile(meal(tw, d, 'L'), L('आज दोपहर', 'Lunch today'), 'L')}${tile(meal(tw, d, 'D'), L('आज रात', 'Dinner today'), 'D')}</div>`;
+
+  // ingredients with what the kitchen has
+  const before = (n, q) => { const h = stockNow(n); if (h == null) return null; const p = S.pantry[n]; return h + (!isTomorrow && p && mealAt(m) <= today() && new Date(p.as_of) < mealAt(m) ? q : 0); };
+  const ing = D[m.id][5].map(([n, q]) => {
+    const u = unitOf(n), o = S.out.has(n), h = o ? 0 : before(n, q);
+    const st = o ? ['out', L('खत्म', 'Out')] : h == null ? ['unk', ''] : h <= 0 ? ['out', L('घर में नहीं बचा', 'None left at home')] : h + 1e-6 < q ? ['low', `${L('कम है', 'Low')} · ${est(n, h)}`] : ['ok', `${L('है', 'Have')} ${est(n, h)}`];
+    return `<div class="cing ${st[0]}"><span class="dotc" aria-hidden="true"></span><span class="nm"><b>${esc(hi ? (HI_ING[n] || n) : n)}</b> ${esc(fmt(q, u))}${st[1] ? `<small>${esc(st[1])}</small>` : ''}</span><button aria-pressed="${o}" data-act="khatam" data-item="${esc(n)}">${o ? L('खत्म ✓', 'Out ✓') : L('खत्म', 'Out')}</button></div>`;
+  }).join('');
+  const notes = [
+    m.by ? `<div class="tip">${L(`आज बदला गया है · ${esc(m.by)} ने बदला`, `Changed by ${esc(m.by)}`)}</div>` : '',
+    isSoak(m.id) ? (() => { const s = S.prep[ymd(m.date)]; return `<div class="tip">${s ? L(`दाल रात को भिगोई गई थी · ${esc(s.by_name || '')}`, `Dal was soaked last night · ${esc(s.by_name || '')}`) : L('⚠ दाल भिगोई नहीं गई। फ़्लैट वालों से पूछें।', '⚠ Dal was not marked soaked. Ask the flat.')}</div>`; })() : ''
+  ].join('');
+  const dn_ = done(m);
+  const cta = isTomorrow ? '' : dn_
+    ? `<div class="cdone">✓ ${L(`${m.slot === 'L' ? 'दोपहर' : 'रात'} का खाना बन गया`, `${SL[m.slot]} marked cooked`)} · ${hhmm(dn_.at)} <button class="minor" data-act="cookdone" data-slot="${m.slot}" data-dish="${m.id}" data-done="0">${L('वापस', 'Undo')}</button></div>`
+    : `<button class="btn cbig" data-act="cookdone" data-slot="${m.slot}" data-dish="${m.id}" data-done="1">✓ ${L(`${m.slot === 'L' ? 'दोपहर' : 'रात'} का खाना बन गया`, `${SL[m.slot]} is ready`)}</button>`;
+
+  // tomorrow: dishes, soaking, what is missing
+  let prep = '';
+  if (!sunday && tm.meals.length){
+    const k = ymd(tm.date), soak = tm.meals.filter(x => isSoak(x.id)), sd = S.prep[k];
+    const end = mealAt(tm.meals[1]);
+    const need = {}; tm.meals.forEach(x => D[x.id][5].forEach(([n, q]) => need[n] = (need[n] || 0) + q));
+    const todayLeft = mealsBetween(today(), end);
+    const miss = Object.keys(need).filter(n => { if (S.out.has(n)) return true; const h = stockNow(n); if (h == null) return false; const use = todayLeft.reduce((s, x) => s + (uses(x.id)[n] || 0), 0); return h + 1e-6 < use; });
+    prep = `<div class="card cprep"><b>${L('कल की तैयारी', 'For tomorrow')} · ${hi ? HI_DAY[tm.meals[0].day] : FULL[tm.meals[0].day]}</b>
+      ${tm.meals.map(x => `<button class="crow" data-act="cv" data-v="K" data-ks="${x.slot}"><span>${x.slot === 'L' ? L('दोपहर', 'Lunch') : L('रात', 'Dinner')}: <b>${esc(dish(x.id))}</b></span><span>${L('रेसिपी', 'Recipe')} ›</span></button>`).join('')}
+      ${soak.length ? (sd ? `<p class="ok">✓ ${L('दाल भिगो दी', 'Dal soaked')} · ${esc(sd.by_name || '')} <button class="minor" data-act="cooksoak" data-d="${k}" data-done="0">${L('वापस', 'Undo')}</button></p>`
+        : `<div class="csoak"><span>💧 ${L(`आज रात भिगोना है: ${esc(soak.map(x => soakFor(x.id)).join(' + '))}`, `Soak tonight: ${esc(soak.map(x => soakFor(x.id)).join(' + '))}`)}</span><button class="btn sm" data-act="cooksoak" data-d="${k}" data-done="1">${L('भिगो दिया', 'Soaked')}</button></div>`) : ''}
+      ${miss.length ? `<p class="cmiss">${L('कल के लिए कम है', 'Short for tomorrow')}: <b>${esc(miss.map(n => hi ? (HI_ING[n] || n) : n).join(', '))}</b>. ${L('फ़्लैट वालों को दिख रहा है।', 'The flat can see this.')}</p>` : ''}
+    </div>`;
+  }
+
+  return `<div class="cookhd">
+    <div class="ctop"><div><small>${L('नमस्ते 🙏', 'Namaste 🙏')}</small><b>${esc(dateTxt)}</b></div><div class="seg2 lang" role="group" aria-label="Language"><button data-act="lang" data-v="hi" aria-pressed="${hi}">हिं</button><button data-act="lang" data-v="en" aria-pressed="${!hi}">En</button></div></div>
+    ${tiles}
   </div>
-  <div class="body" style="padding-bottom:30px">
-   ${m.by ? `<div class="tip">${hi?`बदला गया · ${esc(m.by)} ने बदला`:`Changed by ${esc(m.by)}`}</div>` : ''}
-   ${isSoak(m.id) ? `<div class="tip">${soakDone ? (hi?`दाल भिगोई हुई है · ${esc(soakDone.by_name||'')}, ${hhmm(soakDone.at)}`:`Soaked last night by ${esc(soakDone.by_name||'')}`) : (hi?'रात को भिगोना है · अभी नहीं भिगोई':'Needs overnight soaking · not marked yet')}</div>` : ''}
-   ${r ? video(r, name(m.id)) + `<div class="tip"><b>${hi?'सबसे ज़रूरी:':'Most important:'}</b> ${esc(r.tip)}</div>` : ''}
-   <div class="lbl">${hi?'सामान · खत्म हो तो दबाएं':'Ingredients · tap if finished'}</div>
-   ${D[m.id][5].map(([n,q]) => { const u = (ING[n]||['','g'])[1]; const o = S.out.has(n); return `<div class="ing"><span>${esc(hi ? (HI_ING[n]||n) : n)} <span style="color:var(--mut);font-size:14px">${esc(fmt(q,u))}</span></span><button aria-pressed="${o}" data-act="khatam" data-item="${esc(n)}">${o ? (hi?'खत्म · भेजा':'Out · sent') : (hi?'खत्म':'Out')}</button></div>`; }).join('')}
-   ${r ? `<details class="card"><summary style="cursor:pointer;font-weight:600">${hi?'पूरा सामान (English)':'Full ingredient list'}</summary><ul style="margin:8px 0 0;padding-left:18px">${r.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
-   <div class="lbl">${hi?'तरीका':'Method'}</div><ol class="steps">${r.steps.map((s,i) => `<li><input type="checkbox" aria-label="Step ${i+1}"><span>${esc(s)}</span></li>`).join('')}</ol>` : ''}
-   ${!isTomorrow ? `<button class="card" data-act="cv" data-v="${slot==='L'?'D':'L'}" style="text-align:left;display:flex;justify-content:space-between"><span>${hi?(slot==='L'?'रात: ':'दोपहर: '):(slot==='L'?'Dinner: ':'Lunch: ')}<b>${esc(hi?(HI_DISH[other.id]||name(other.id)):name(other.id))}</b></span><span style="color:var(--g);font-weight:600">→</span></button>` : ''}
+  <div class="body cbody">
+    <div><p class="cwhen">${isTomorrow ? (m.slot === 'L' ? L('कल दोपहर', 'Tomorrow lunch') : L('कल रात', 'Tomorrow dinner')) : (m.slot === 'L' ? L('आज दोपहर', 'Lunch today') : L('आज रात', 'Dinner today'))}</p>
+      <h1 class="cdish">${esc(dish(m.id))}</h1><p class="cmeta">${hi ? esc(name(m.id)) + ' · ' : ''}${L('3 लोग', 'for 3')}${r ? ` · ${esc(r.time)}` : ''}${side(m.id) ? ` · ${esc(side(m.id))}` : ''}</p></div>
+    ${notes}
+    <div class="lbl">${L('सामान', 'Ingredients')}</div>
+    <p class="chint">${L('कुछ खत्म हो तो "खत्म" दबाएं, सबको पता चल जाएगा।', 'Tap "Out" if something is finished. Everyone gets told.')}</p>
+    <div class="cings">${ing}</div>
+    ${r ? `<div class="lbl">${L('वीडियो', 'Video')}</div>${video(r, name(m.id))}<div class="tip"><b>${L('सबसे ज़रूरी:', 'Most important:')}</b> ${esc(r.tip)}</div>
+    <div class="lbl">${L('तरीका', 'Method')}</div><ol class="steps">${r.steps.map((s, i) => `<li><input type="checkbox" aria-label="Step ${i + 1}"><span>${esc(s)}</span></li>`).join('')}</ol>
+    <details class="card"><summary style="cursor:pointer;font-weight:600">${L('पूरा सामान (मसाले भी)', 'Full list with spices')}</summary><ul style="margin:8px 0 0;padding-left:18px">${r.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${cta}
+    ${prep}
   </div>`;
 }
 
@@ -699,8 +746,15 @@ document.addEventListener('click', async e => {
     case 'rename': { const n = $('#myname').value.trim(); if (!n) return; const { error } = await SB.from('members').update({ name: n }).eq('user_id', S.user.id); if (error) return toast('Could not save'); S.me = n; toast('Saved'); loadAll(); break; }
     case 'renameflat': { const n = $('#fname').value.trim(); if (!n) return; const { error } = await SB.rpc('rename_flat', { p_name: n }); if (error) return toast('Could not save'); S.flat.name = n; toast('Saved'); break; }
     // cook
-    case 'cv': S.sel = { ...(S.sel||{}), cook: v }; render(); scrollTo(0,0); break;
-    case 'ks': S.sel = { ...(S.sel||{}), kslot: v }; render(); break;
+    case 'cv': S.sel = { ...(S.sel||{}), cook: v, ...(t.dataset.ks ? { kslot: t.dataset.ks } : {}) }; render(); scrollTo(0,0); break;
+    case 'cookdone': { const on = t.dataset.done === '1', d0 = ymd(today()); t.disabled = true;
+      const { error } = await SB.rpc('cook_done', { p_token: COOK, p_date: d0, p_slot: t.dataset.slot, p_dish: t.dataset.dish, p_done: on });
+      if (error) { t.disabled = false; return toast(S.lang==='hi'?'नहीं भेजा गया, फिर से दबाएं':'Not sent, try again'); }
+      toast(on ? (S.lang==='hi'?'बढ़िया! सबको बता दिया':'Great! Everyone is told') : (S.lang==='hi'?'वापस किया':'Undone')); loadCook(); break; }
+    case 'cooksoak': { const on = t.dataset.done === '1'; t.disabled = true;
+      const { error } = await SB.rpc('cook_soaked', { p_token: COOK, p_for: t.dataset.d, p_done: on });
+      if (error) { t.disabled = false; return toast(S.lang==='hi'?'नहीं भेजा गया, फिर से दबाएं':'Not sent, try again'); }
+      toast(on ? (S.lang==='hi'?'ठीक है, लिख दिया':'Noted') : (S.lang==='hi'?'वापस किया':'Undone')); loadCook(); break; }
     case 'lang': S.lang = v; LS.set('cookLang', v); render(); break;
     case 'khatam': { const item = t.dataset.item, out = !S.out.has(item); const { error } = await SB.rpc('cook_mark', { p_token: COOK, p_item: item, p_out: out }); if (error) return toast('नहीं भेजा गया, फिर से दबाएं'); out ? S.out.add(item) : S.out.delete(item); toast(out ? (S.lang==='hi'?'भेज दिया · सबको पता चल गया':'Sent to everyone') : (S.lang==='hi'?'वापस ठीक':'Marked back')); render(); break; }
   }

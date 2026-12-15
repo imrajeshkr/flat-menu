@@ -193,3 +193,41 @@ a.prow{text-decoration:none;color:inherit}
 .kb .btn{min-height:40px;padding:0 14px}
 .have a{color:inherit;text-decoration:none}
 .scan2 .scan>span:last-child{margin-left:0;font-size:inherit;color:inherit}.scan.alt b{color:var(--ink)}
+/* cook screen */
+.ctop{display:flex;justify-content:space-between;align-items:center}
+.ctop small{display:block;color:var(--gs);font-size:14px}
+.ctop b{font:600 22px Rubik;color:#fff}
+.seg2.lang{flex:none}
+.ctiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ctile{display:flex;flex-direction:column;background:#fff;border:0;border-radius:16px;overflow:hidden;padding:0;text-align:left;color:var(--ink);cursor:pointer;opacity:.78;box-shadow:0 0 0 3px transparent}
+.ctile.on{opacity:1;box-shadow:0 0 0 3px var(--t)}
+.ctile img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.ctile>span{display:flex;flex-direction:column;padding:10px 12px 12px;gap:2px}
+.ctile small{font-size:13px;color:var(--mut)}
+.ctile b{font:600 17px/1.25 Rubik}
+.ctile em{font-style:normal;font-size:13px;font-weight:600;color:var(--g)}
+.coff{margin:0;color:var(--gs);font-size:15px}
+.cbody{padding-bottom:40px}
+.cwhen{margin:0;font-size:14px;color:var(--mut)}
+.cdish{font-size:30px;margin:2px 0 0}
+.cmeta{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.chint{margin:-4px 0 0;font-size:13px;color:var(--mut)}
+.cings{display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.cing{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.cing:first-child{border-top:0}
+.cing .nm{flex:1;font-size:17px}
+.cing .nm small{display:block;font-size:13px;margin-top:2px}
+.cing .dotc{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none}
+.cing.ok .dotc{background:#3E8E55}.cing.ok small{color:#2E6B3F}
+.cing.low .dotc{background:var(--t)}.cing.low small{color:var(--tt)}
+.cing.out .dotc{background:var(--red)}.cing.out small{color:var(--red)}
+.cing.out .nm b{text-decoration:line-through;text-decoration-color:var(--red)}
+.cing button{min-height:44px;min-width:72px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:600 15px Inter,'Noto Sans Devanagari';color:var(--ink);cursor:pointer}
+.cing button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.cbig{min-height:60px;font-size:18px;margin-top:8px}
+.cdone{display:flex;align-items:center;gap:10px;justify-content:center;padding:16px;border-radius:14px;background:var(--gs);color:var(--g);font-weight:600;margin-top:8px}
+.cprep{display:flex;flex-direction:column;gap:10px;margin-top:8px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.crow{display:flex;justify-content:space-between;align-items:center;border:0;background:var(--soft);border-radius:12px;padding:12px;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.crow span:last-child{color:var(--g);font-weight:600;font-size:14px;flex:none}
+.csoak{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--ts);border-radius:12px;padding:12px;color:var(--tt);font-weight:600}
+.cmiss{margin:0;font-size:14px;color:var(--red)}

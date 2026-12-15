@@ -14,6 +14,8 @@ export default async function handler(req, res) {
       msg = { title: `${who} swapped ${d.day} ${d.slot === 'L' ? 'lunch' : 'dinner'}`, body: `${dishName(M, d.from || base)} → ${dishName(M, d.to || base)}`, url: '/#activity', tag: `swap-${d.week}-${d.day}-${d.slot}` };
     } else if (a.kind === 'stock' && d.out) {
       msg = { title: `${d.item} is out`, body: `Marked by ${who}. Tap to see which meals need a fix.`, url: `/#stock/${encodeURIComponent(d.item)}`, tag: `stock-${d.item}` };
+    } else if (a.kind === 'cooked') {
+      msg = { title: `${d.slot === 'L' ? 'Lunch' : 'Dinner'} is ready`, body: `${dishName(M, d.dish)} · cooked just now`, url: '/', tag: `cooked-${d.for}-${d.slot}` };
     } else if (a.kind === 'join') {
       msg = { title: `${who} joined the flat`, body: 'They can now see and swap meals.', url: '/#settings', tag: 'join' };
     }
