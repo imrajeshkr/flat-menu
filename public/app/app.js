@@ -31,7 +31,7 @@ const ICON = {
 };
 
 // ---------- state ----------
-const S = { navs:0, rq:'', scan:null, push:null, appLang:LS.get('appLang','en'), user:null, flat:null, members:[], me:null, swaps:{}, out:new Set(), outBy:{}, fridge:new Set(), pantry:{}, cooked:{}, ticks:new Set(), prep:{}, activity:[], off:0, sel:null, lang:LS.get('cookLang','hi'), cookView:null };
+const S = { navs:0, rq:'', scan:null, push:null, appLang:LS.get('appLang','en'), user:null, flat:null, members:[], me:null, swaps:{}, out:new Set(), outBy:{}, fridge:new Set(), pantry:{}, cooked:{}, ratings:[], cookedAll:[], votes:[], ticks:new Set(), prep:{}, activity:[], off:0, sel:null, lang:LS.get('cookLang','hi'), cookView:null };
 
 // ---------- menu maths ----------
 const today = () => new Date();
@@ -80,7 +80,7 @@ function votesText(v){
   const p = []; if (c.L) p.push(`${c.L} loved`); if (c.O) p.push(`${c.O} OK`); if (c.S) p.push(`${c.S} skip`);
   return p.join(', ') || 'Not rated yet';
 }
-const score = id => [...D[id][3]].reduce((a,c) => a + (c==='L'?2:c==='O'?1:c==='S'?-3:1), 0);
+const score = id => [...D[id][3]].reduce((a,c) => a + (c==='L'?2:c==='O'?1:c==='S'?-3:1), 0) + 1.5 * dishNet(id);
 const soakFor = id => (D[id][5] || []).filter(([n]) => SOAK.includes(n)).map(([n,q]) => `${q} g ${n === 'Whole urad' ? 'urad' : n.toLowerCase()}`).join(' + ');
 const isSoak = id => !!D[id][6];
 function tomorrowMeals(){
@@ -151,7 +151,7 @@ function runway(n, until = addDays(today(), 8)){ // first upcoming meal the stoc
 }
 const roundUp = (q, u) => u === 'g' || u === 'ml' ? Math.ceil(q / 50) * 50 : u === 'pc' ? Math.ceil(q * 2) / 2 : Math.ceil(q);
 const est = (n, q) => { if (q == null) return ''; const u = unitOf(n); const r = u === 'g' || u === 'ml' ? Math.round(q / 10) * 10 : Math.round(q * 2) / 2; return r <= 0 ? (HI() ? 'खत्म' : 'none') : `~${fmt(r, u)}`; };
-const mealLabel = m => { const k = ymd(m.date), td = ymd(today()), tm = ymd(addDays(today(), 1)); const s = t(SL[m.slot]).toLowerCase(); return k === td ? `${HI() ? 'आज' : 'today'} ${s}` : k === tm ? `${HI() ? 'कल' : 'tomorrow'} ${s}` : `${m.day} ${s}`; };
+const mealLabel = m => { const k = ymd(m.date), td = ymd(today()), tm = ymd(addDays(today(), 1)); const s = HI() ? t(SL[m.slot]) : SL[m.slot].toLowerCase(); return k === td ? `${HI() ? 'आज' : 'today'} ${s}` : k === ymd(addDays(today(), -1)) ? `${HI() ? 'कल' : 'yesterday'} ${s}` : k === tm ? `${HI() ? 'कल' : 'tomorrow'} ${s}` : `${m.day} ${s}`; };
 const SRC = { scan: ['photo', 'फोटो'], receipt: ['bill', 'बिल'], manual: ['set by hand', 'हाथ से'], cook: ['marked out', 'खत्म'], order: ['bought', 'खरीदा'] };
 const srcLabel = p => `${(SRC[p.source] || [p.source, p.source])[HI() ? 1 : 0]} · ${ago(p.as_of)}`;
 async function setStock(item, qty, source){
@@ -164,15 +164,19 @@ async function setStock(item, qty, source){
 async function loadAll(){
   if (!S.flat) return;
   const since = week(-1).key;
-  const [sw, out, fr, tk, pr, ac, mem] = await Promise.all([
+  const since95 = ymd(addDays(today(), -95));
+  const [sw, out, fr, tk, pr, ac, mem, rt, mc] = await Promise.all([
     SB.from('swaps').select('week,day,slot,dish,by_name,at').gte('week', since),
     SB.from('stock_out').select('item,by_name,at'),
     SB.from('pantry').select('item,qty,as_of,source,by_name'),
     SB.from('shop_ticks').select('week,item').eq('week', shopWeek()),
     SB.from('prep_done').select('for_date,by_name,at').gte('for_date', ymd(addDays(today(), -1))),
     SB.from('activity').select('id,kind,data,by_user,by_name,at').order('at', {ascending:false}).limit(60),
-    SB.from('members').select('user_id,name,role,joined_at').order('joined_at')
+    SB.from('members').select('user_id,name,role,joined_at').order('joined_at'),
+    SB.from('ratings').select('for_date,slot,user_id,dish,vote,note,by_name,at').gte('for_date', since95),
+    SB.from('meals_cooked').select('for_date,slot,dish,at').gte('for_date', since95)
   ]);
+  S.ratings = rt.data || []; S.cookedAll = mc.data || [];
   S.swaps = {}; (sw.data||[]).forEach(r => S.swaps[`${r.week}|${r.day}|${r.slot}`] = { d: r.dish, by: r.by_name || 'Someone', at: r.at });
   S.out = new Set((out.data||[]).map(r => r.item)); S.outBy = {}; (out.data||[]).forEach(r => S.outBy[r.item] = r);
   S.pantry = {}; (fr.data||[]).forEach(r => S.pantry[r.item] = r);
@@ -216,7 +220,7 @@ function home(){
   }
   // alerts
   const alerts = [];
-  if (S.off === 0) { const kc = kitchenCheck(); if (kc) alerts.push(kc); }
+  if (S.off === 0) { const rc = rateCard(); if (rc) alerts.push(rc); const kc = kitchenCheck(); if (kc) alerts.push(kc); }
   const broken = upcoming().filter(m => needsOut(m.id).length);
   [...new Set(broken.flatMap(m => needsOut(m.id)))].forEach(item => {
     const ms = broken.filter(m => needsOut(m.id).includes(item));
@@ -322,6 +326,83 @@ function activityScreen(){
    <a class="btn wa" href="${wa(msg)}" target="_blank" rel="noopener">${WA_ICON}${t('Tell the group on WhatsApp')}</a>
    <div class="lbl">${t('Phone alerts')}</div><div style="display:flex;flex-direction:column;gap:10px">${pushBlock()}</div>
   </div></div>${nav('activity')}`;
+}
+
+// ---------- ratings ----------
+const myVote = (k, slot) => S.ratings.find(r => r.for_date === k && r.slot === slot && r.user_id === S.user?.id);
+const cookedAt = (k, slot) => S.cookedAll.find(c => c.for_date === k && c.slot === slot);
+const mealOn = (k, slot) => { const dt = parse(k), di = (dt.getDay() + 6) % 7; if (di === 6) return null; return meal(weekOf(addDays(dt, -di)), di, slot); };
+const dishOn = (k, slot) => cookedAt(k, slot)?.dish || mealOn(k, slot)?.id;
+const dishNet = id => S.ratings.filter(r => r.dish === id && r.for_date >= ymd(addDays(today(), -60))).reduce((s, r) => s + r.vote, 0);
+// meals I can still rate: today's once served (or marked ready), and yesterday's dinner until noon
+function toRate(){
+  const out = [], td = ymd(today()), y = ymd(addDays(today(), -1));
+  if (today().getHours() < 12) { const m = mealOn(y, 'D'); if (m && !myVote(y, 'D')) out.push(m); }
+  ['L','D'].forEach(s => { const m = mealOn(td, s); if (m && (cookedAt(td, s) || mealAt(m) <= today()) && !myVote(td, s)) out.push(m); });
+  return out;
+}
+function rateCard(){
+  const ms = toRate(); if (!ms.length) return '';
+  return ms.map(m => { const k = ymd(m.date), id = dishOn(k, m.slot);
+    return `<div class="card ratec"><a class="rimg" href="#rate/${k}/${m.slot}">${thumb(id) ? `<img src="${thumb(id)}" alt="">` : ''}</a><div class="rt"><small>${HI() ? `${mealLabel(m)} कैसा था?` : `How was ${mealLabel(m)}?`}</small><b>${esc(dn(id))}</b></div>
+      <div class="rbtn"><button data-act="vote" data-k="${k}" data-slot="${m.slot}" data-dish="${id}" data-v="1" aria-label="Good">👍</button><button data-act="vote" data-k="${k}" data-slot="${m.slot}" data-dish="${id}" data-v="-1" aria-label="Not good">👎</button></div></div>`; }).join('');
+}
+const WHY = { 1: ['Tasty', 'Like home', 'Good quantity', 'On time'], [-1]: ['Too salty', 'Too spicy', 'Too oily', 'Undercooked', 'Bland', 'Too little', 'Late'] };
+const WHY_HI = { 'Tasty': 'स्वादिष्ट', 'Like home': 'घर जैसा', 'Good quantity': 'मात्रा ठीक', 'On time': 'समय पर', 'Too salty': 'नमक ज़्यादा', 'Too spicy': 'तीखा ज़्यादा', 'Too oily': 'तेल ज़्यादा', 'Undercooked': 'कच्चा', 'Bland': 'फीका', 'Too little': 'कम पड़ा', 'Late': 'देर से' };
+function rateScreen(k, slot, pre){
+  const m = /^\d{4}-\d{2}-\d{2}$/.test(k) && 'LD'.includes(slot) ? mealOn(k, slot) : null; if (!m) return notFound();
+  const id = dishOn(k, slot), mine = myVote(k, slot), c = cookedAt(k, slot);
+  const old = k < ymd(addDays(today(), -3)) || k > ymd(today());
+  const v = S.sel?.v ?? mine?.vote ?? 0;
+  const note = S.sel?.note ?? mine?.note ?? '';
+  const others = S.ratings.filter(r => r.for_date === k && r.slot === slot && r.user_id !== S.user.id);
+  return `<div class="scr nonav">${head(HI() ? 'खाना कैसा था?' : 'How was it?', '')}<div class="body" style="padding-top:0">
+   ${thumb(id) ? `<img class="rhero" src="${thumb(id, 'hqdefault')}" alt="">` : ''}
+   <div><p style="margin:0;color:var(--mut);font-size:14px">${esc(dayFull(m.day))}, ${m.date.getDate()} ${MON[m.date.getMonth()]} · ${t(SL[slot])}${c ? ` · ${HI() ? 'बना' : 'ready at'} ${hhmm(c.at)}` : ''}</p><h1 style="font-size:28px;margin:2px 0 0">${esc(dn(id))}</h1></div>
+   ${old ? `<p class="empty">${HI() ? 'सिर्फ़ पिछले 3 दिन के खाने की रेटिंग हो सकती है।' : 'Only meals from the last 3 days can be rated.'}</p>` : `
+   <div class="rbig" role="radiogroup" aria-label="Your vote"><button role="radio" aria-checked="${v === 1}" data-act="rsel" data-v="1">👍<span>${HI() ? 'अच्छा था' : 'Good'}</span></button><button role="radio" aria-checked="${v === -1}" data-act="rsel" data-v="-1">👎<span>${HI() ? 'ठीक नहीं' : 'Not good'}</span></button></div>
+   ${v ? `<div class="lbl">${HI() ? 'क्यों? (चाहें तो)' : 'Why? (optional)'}</div><div class="chips">${WHY[v].map(w => `<button class="chip" aria-pressed="${note.includes(w)}" data-act="rwhy" data-w="${w}">${HI() ? WHY_HI[w] : w}</button>`).join('')}</div>
+   <textarea id="rnote" maxlength="200" rows="2" placeholder="${HI() ? 'कुछ और लिखें' : 'Anything else for the cook'}">${esc(note)}</textarea>` : ''}`}
+   ${others.length ? `<div class="lbl">${HI() ? 'बाकी लोग' : 'Flatmates'}</div>${others.map(r => `<div class="mem"><span><b>${esc(r.by_name || '')}</b> ${r.vote > 0 ? '👍' : '👎'}</span><small>${esc(r.note || '')}</small></div>`).join('')}` : ''}
+  </div>${old ? '' : `<div class="cta"><button class="btn" data-act="rsave" data-k="${k}" data-slot="${slot}" data-dish="${id}"${v ? '' : ' disabled'}>${mine ? (HI() ? 'बदलें' : 'Update') : (HI() ? 'सेव करें' : 'Save')}</button></div>`}</div>`;
+}
+async function saveVote(k, slot, dish, vote, note){
+  const { error } = await SB.from('ratings').upsert({ flat_id: S.flat.id, for_date: k, slot, user_id: S.user.id, dish, vote, note: note || null, at: new Date().toISOString() }, { onConflict: 'flat_id,for_date,slot,user_id' });
+  if (error) { toast('Could not save'); return false; }
+  return true;
+}
+
+// ---------- monthly cook report ----------
+function reportScreen(mk){
+  const now = today(), cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  mk = /^\d{4}-\d{2}$/.test(mk || '') ? mk : cur;
+  const [y, mo] = mk.split('-').map(Number), first = new Date(y, mo - 1, 1), last = new Date(y, mo, 0);
+  const end = mk === cur ? now : last, prev = new Date(y, mo - 2, 1), next = new Date(y, mo, 1);
+  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const inMonth = r => r.for_date.startsWith(mk);
+  // meals the cook was due: Mon–Sat, served by now
+  // count from the first day the cook used the ready button, so earlier days don't count as missed
+  const firstMark = S.cookedAll.map(c => c.for_date).sort()[0], from = firstMark && parse(firstMark) > first ? parse(firstMark) : first;
+  let due = 0; for (let d = new Date(from); d <= end; d = addDays(d, 1)) { if (d.getDay() === 0) continue; ['L','D'].forEach(s => { const m = mealOn(ymd(d), s); if (m && mealAt(m) <= today()) due++; }); }
+  const cooked = S.cookedAll.filter(inMonth), rs = S.ratings.filter(inMonth);
+  const up = rs.filter(r => r.vote > 0).length, down = rs.length - up, pct = rs.length ? Math.round(100 * up / rs.length) : null;
+  const meals = new Set(rs.map(r => `${r.for_date}|${r.slot}`)).size;
+  const b = S.flat.bonus_pct ?? 80, amt = S.flat.bonus_amt ?? 500, earned = pct != null && pct >= b;
+  const byDish = {}; rs.forEach(r => { const x = byDish[r.dish] = byDish[r.dish] || { up: 0, down: 0 }; r.vote > 0 ? x.up++ : x.down++; });
+  const dishes = Object.entries(byDish).sort((a, c) => (c[1].up - c[1].down) - (a[1].up - a[1].down));
+  const notes = rs.filter(r => r.note).sort((a, c) => c.for_date.localeCompare(a.for_date));
+  const mname = `${['January','February','March','April','May','June','July','August','September','October','November','December'][mo - 1]} ${y}`;
+  const txt = `*Cook report · ${mname}*\nMeals due: ${due} · marked ready: ${cooked.length}\nRatings: ${up} 👍, ${down} 👎${pct != null ? ` (${pct}% good)` : ''} on ${meals} meals\nBonus rule: ₹${amt} if ${b}% or more are 👍 → ${pct == null ? 'no ratings yet' : earned ? `bonus ₹${amt} ✅` : 'no bonus this month'}${dishes.length ? `\nBest: ${dishes.slice(0, 3).map(([id]) => name(id)).join(', ')}` : ''}${dishes.length > 3 ? `\nNeeds work: ${dishes.slice(-2).filter(([, x]) => x.down > x.up).map(([id]) => name(id)).join(', ') || '-'}` : ''}`;
+  return `<div class="scr nonav">${head(HI() ? 'कुक की मासिक रिपोर्ट' : "Cook's monthly report", 'settings')}<div class="body" style="padding-top:0">
+   <div class="mnav"><a href="#report/${key(prev)}" aria-label="Previous month">‹</a><b>${mname}</b>${mk < cur ? `<a href="#report/${key(next)}" aria-label="Next month">›</a>` : '<span></span>'}</div>
+   <div class="stats"><div><b>${pct == null ? '–' : pct + '%'}</b><span>👍 ${HI() ? 'अच्छा' : 'good'}</span></div><div><b>${up}<small> / ${down}</small></b><span>👍 / 👎</span></div><div><b>${cooked.length}<small> / ${due}</small></b><span>${HI() ? 'बने (मार्क)' : 'marked ready'}</span></div></div>
+   <div class="card bonus${earned ? ' yes' : ''}"><b>${pct == null ? (HI() ? 'अभी कोई रेटिंग नहीं' : 'No ratings yet') : earned ? `${HI() ? 'बोनस' : 'Bonus'} ₹${amt} ✅` : (HI() ? 'इस महीने बोनस नहीं' : 'No bonus this month')}</b><span>${HI() ? `नियम: ₹${amt} अगर ${b}% या ज़्यादा 👍` : `Rule: ₹${amt} if ${b}% or more of votes are 👍`}${mk === cur ? (HI() ? ' · महीना अभी चल रहा है' : ' · month still running') : ''}</span>
+    <details><summary>${HI() ? 'नियम बदलें' : 'Change the rule'}</summary><div class="row2" style="margin-top:8px"><span class="qin qbig"><input id="bpct" type="number" min="0" max="100" value="${b}" aria-label="Percent"><em>%</em></span><span class="qin qbig"><em>₹</em><input id="bamt" type="number" min="0" value="${amt}" aria-label="Amount"></span><button class="btn sm" data-act="setbonus">${HI() ? 'सेव' : 'Save'}</button></div></details></div>
+   <div class="lbl">${HI() ? 'हर डिश' : 'By dish'}</div>
+   ${dishes.length ? dishes.map(([id, x]) => `<div class="mem"><span>${esc(dn(id))}</span><small>👍 ${x.up} · 👎 ${x.down}</small></div>`).join('') : `<p class="empty">${HI() ? 'खाने के बाद 👍/👎 देने पर यहाँ दिखेगा।' : 'Votes show up here after meals get 👍 or 👎.'}</p>`}
+   ${notes.length ? `<div class="lbl">${HI() ? 'टिप्पणियाँ' : 'Notes'}</div>${notes.slice(0, 20).map(r => `<div class="mem"><span>${r.vote > 0 ? '👍' : '👎'} ${esc(r.note)}</span><small>${esc(name(r.dish))} · ${esc(r.by_name || '')} · ${parse(r.for_date).getDate()} ${MON[mo - 1]}</small></div>`).join('')}` : ''}
+   <a class="btn wa" href="${wa(txt)}" target="_blank" rel="noopener">${WA_ICON}${HI() ? 'WhatsApp पर भेजें' : 'Share on WhatsApp'}</a>
+  </div></div>`;
 }
 
 // Today + tomorrow: ingredients we don't know we have, or estimate we're short of.
@@ -518,6 +599,7 @@ function settingsScreen(){
    <div class="lbl">${t('Flatmates')}</div>${S.members.map(m => `<div class="mem"><span><b>${esc(m.name)}</b>${m.user_id===S.user.id?' (you)':''}</span><small>${m.role==='owner'?'Started the flat':''}</small></div>`).join('')}
    <div class="lbl">${t('Invite a flatmate')}</div><p style="margin:0;font-size:14px;color:var(--mut)">Each code works once, for 7 days. Their Gmail must also be on the Google test-user list.</p>
    <div id="inv"><button class="btn" data-act="invite">Make an invite code</button></div>
+   <div class="lbl">${HI() ? 'कुक' : 'Cook'}</div><a class="stockln" href="#report"><span><b>${HI() ? 'मासिक रिपोर्ट और बोनस' : 'Monthly report and bonus'}</b> · 👍/👎</span><span aria-hidden="true">›</span></a>
    <div class="lbl">${t("Cook's link")}</div><p style="margin:0;font-size:14px;color:var(--mut)">Today's meals, recipes and videos in Hindi. No sign-in. The cook can mark items out (खत्म) but can't swap.</p>
    <button class="btn w" data-act="cooklink">Copy cook's link</button>
    <div class="lbl">${t('Your name')}</div><div class="row2"><input id="myname" value="${esc(S.me||'')}" maxlength="30" style="min-height:48px;border-radius:12px;border:1.5px solid var(--line);padding:0 12px;font-size:16px"><button class="btn sm" data-act="rename">Save</button></div>
@@ -535,6 +617,7 @@ async function loadCook(){
   S.out = new Set(data.out || []); S.prep = {}; (data.prep||[]).forEach(p => S.prep[p.for] = p);
   S.pantry = {}; (data.pantry||[]).forEach(r => S.pantry[r.item] = r);
   S.cooked = {}; (data.cooked||[]).forEach(c => S.cooked[`${c.for}|${c.slot}`] = c);
+  S.votes = data.votes || [];
   render();
 }
 function cookScreen(){
@@ -552,7 +635,7 @@ function cookScreen(){
   const m = v === 'K' ? tm.meals[(S.sel?.kslot || 'L') === 'L' ? 0 : 1] : meal(tw, d, v);
   const isTomorrow = v === 'K', r = R[m.id];
   const tile = (mm, lab, val) => `<button class="ctile${(val === v && (!isTomorrow || true)) ? ' on' : ''}" data-act="cv" data-v="${val}"${val === 'K' ? ` data-ks="${mm.slot}"` : ''}>
-     ${thumb(mm.id) ? `<img src="${thumb(mm.id)}" alt="">` : ''}<span><small>${lab}</small><b>${esc(dish(mm.id))}</b>${done(mm) ? `<em>✓ ${L('बन गया', 'Cooked')}</em>` : ''}</span></button>`;
+     ${thumb(mm.id) ? `<img src="${thumb(mm.id)}" alt="">` : ''}<span><small>${lab}</small><b>${esc(dish(mm.id))}</b>${done(mm) ? `<em>✓ ${L('बन गया', 'Cooked')}${(() => { const vs = S.votes.filter(x => x.for === ymd(mm.date) && x.slot === mm.slot); return vs.length ? ` · 👍 ${vs.filter(x => x.vote > 0).length} 👎 ${vs.filter(x => x.vote < 0).length}` : ''; })()}</em>` : ''}</span></button>`;
   const tiles = sunday
     ? `<p class="coff">${L('आज रविवार, छुट्टी है 🙏 कल का खाना:', "Sunday, your day off 🙏 Tomorrow:")}</p><div class="ctiles">${tm.meals.map(mm => tile(mm, mm.slot === 'L' ? L('कल दोपहर', 'Tomorrow lunch') : L('कल रात', 'Tomorrow dinner'), 'K')).join('')}</div>`
     : `<div class="ctiles">${tile(meal(tw, d, 'L'), L('आज दोपहर', 'Lunch today'), 'L')}${tile(meal(tw, d, 'D'), L('आज रात', 'Dinner today'), 'D')}</div>`;
@@ -659,6 +742,8 @@ function render(){
     case 'recipes': h = recipesScreen(); break;
     case 'recipe': h = recipeScreen(p[0]); break;
     case 'settings': h = settingsScreen(); break;
+    case 'rate': h = rateScreen(p[0], p[1], p[2]); break;
+    case 'report': h = reportScreen(p[0]); break;
     default: h = notFound();
   }
   app.innerHTML = h;
@@ -667,7 +752,15 @@ function render(){
   app.dataset.route = location.hash;
   scrollTo(0, prevScroll);
 }
-addEventListener('hashchange', () => { S.sel = null; S.navs++; if (!/^#(fridge|bill)/.test(location.hash)) S.scan = null; render(); });
+// 👍/👎 tapped on the phone alert opens #rate/<date>/<slot>/up|down: save it straight away
+async function rateLink(){
+  const m = location.hash.match(/^#rate\/([\d-]+)\/([LD])\/(up|down)$/); if (!m || !S.flat) return false;
+  const v = m[3] === 'up' ? 1 : -1; history.replaceState(null, '', `#rate/${m[1]}/${m[2]}`); S.sel = { v };
+  const id = dishOn(m[1], m[2]);
+  if (id && await saveVote(m[1], m[2], id, v, myVote(m[1], m[2])?.note || null)) { toast(v > 0 ? (HI()?'👍 सेव हो गया':'👍 saved. Thanks!') : (HI()?'👎 सेव · क्या गलत था?':'👎 saved. What was off?')); await loadAll(); if (v > 0) go(''); }
+  return true;
+}
+addEventListener('hashchange', () => { S.sel = null; if (/\/(up|down)$/.test(location.hash)) { rateLink(); return; } S.navs++; if (!/^#(fridge|bill)/.test(location.hash)) S.scan = null; render(); });
 
 async function swapTo(k, id){
   const [wk, day, slot] = k.split('|'); const w = weekByKey(wk); const m = meal(w, DAYS.indexOf(day), slot);
@@ -718,6 +811,11 @@ document.addEventListener('click', async e => {
       const need = +t.dataset.need || 0; if (await setStock(n, Math.max(wk, need), 'manual')) { toast(HI() ? 'ठीक है, हफ़्ते भर का मान लिया' : `Noted: enough for this week. Fix the amount in Kitchen stock any time.`); loadAll(); } break; }
     case 'pset': { const v = parseFloat($('#pq')?.value); if (!(v >= 0)) return toast(HI() ? 'मात्रा लिखें' : 'Type an amount'); if (await setStock(t.dataset.item, v, 'manual')) { toast(HI() ? 'सेव हो गया' : 'Saved'); loadAll(); } break; }
     case 'padd': { const n = t.dataset.item; if (await setStock(n, (stockNow(n) || 0) + +t.dataset.q, 'order')) { toast(HI() ? 'जोड़ दिया' : 'Added'); loadAll(); } break; }
+    case 'vote': { const on = +v; if (await saveVote(t.dataset.k, t.dataset.slot, t.dataset.dish, on, null)) { toast(on > 0 ? (HI()?'👍 सेव हो गया':'👍 saved. Thanks!') : (HI()?'👎 सेव · क्या गलत था?':'👎 saved. What was off?')); await loadAll(); if (on < 0) go(`rate/${t.dataset.k}/${t.dataset.slot}`); } break; }
+    case 'rsel': S.sel = { ...(S.sel||{}), v: +v, note: S.sel?.v === +v ? (S.sel?.note ?? $('#rnote')?.value ?? '') : '' }; render(); break;
+    case 'rwhy': { const w = t.dataset.w, cur = ($('#rnote')?.value || '').trim(); const parts = cur ? cur.split(/,\s*/) : []; const i = parts.indexOf(w); i >= 0 ? parts.splice(i, 1) : parts.unshift(w); S.sel = { ...(S.sel||{}), note: parts.join(', ') }; render(); break; }
+    case 'rsave': { const vv = S.sel?.v ?? myVote(t.dataset.k, t.dataset.slot)?.vote; if (!vv) return; t.disabled = true; if (await saveVote(t.dataset.k, t.dataset.slot, t.dataset.dish, vv, ($('#rnote')?.value || '').trim())) { toast(HI()?'सेव हो गया':'Saved. Thanks!'); await loadAll(); go(''); } else t.disabled = false; break; }
+    case 'setbonus': { const p = parseInt($('#bpct').value, 10), m = parseInt($('#bamt').value, 10); if (!(p >= 0 && p <= 100 && m >= 0)) return toast('Check the numbers'); const { error } = await SB.rpc('set_bonus', { p_pct: p, p_amt: m }); if (error) return toast('Could not save'); S.flat.bonus_pct = p; S.flat.bonus_amt = m; toast(HI()?'नियम सेव':'Rule saved'); render(); break; }
     case 'pick': { const k = location.hash.slice(6).split('/').map(decodeURIComponent).join('|'); S.sel = { ...(S.sel||{}), key: k, id: t.dataset.id }; render(); break; }
     case 'all': S.sel = { ...(S.sel||{}), all: !S.sel?.all }; render(); break;
     case 'doswap': { if (!S.sel?.id) return; t.disabled = true; const ok = await swapTo(t.dataset.k, S.sel.id); t.disabled = false; if (ok) { toast('Swapped. Everyone sees it now.'); go(''); loadAll(); } break; }
@@ -809,14 +907,15 @@ async function boot(){
   const { data: st, error } = await SB.rpc('flat_status');
   if (error){ $('#app').innerHTML = `<div class="load">Could not reach the flat. <button class="minor" onclick="location.reload()">Try again</button></div>`; return; }
   if (!st.member){ gateState = st; S.flat = null; render(); previewCode(); return; }
-  const [{ data: flat }, { data: mine }] = await Promise.all([SB.from('flats').select('id,name,cook_token').single(), SB.from('members').select('name').eq('user_id', S.user.id).single()]);
+  const [{ data: flat }, { data: mine }] = await Promise.all([SB.from('flats').select('id,name,cook_token,bonus_pct,bonus_amt').single(), SB.from('members').select('name').eq('user_id', S.user.id).single()]);
   S.flat = flat; S.me = mine?.name || firstName();
   if (location.search) history.replaceState(null, '', '/' + location.hash);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   pushState().then(s => { S.push = s; render(); });
   await loadAll();
+  rateLink();
   const ch = SB.channel('flat');
-  ['swaps','stock_out','activity','shop_ticks','pantry','prep_done','members'].forEach(tb => ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, reload));
+  ['swaps','stock_out','activity','shop_ticks','pantry','prep_done','members','ratings','meals_cooked'].forEach(tb => ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, reload));
   ch.subscribe();
   setInterval(() => !document.hidden && loadAll(), 60000);
   addEventListener('visibilitychange', () => !document.hidden && loadAll());
