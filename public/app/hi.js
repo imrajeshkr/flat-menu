@@ -7,7 +7,7 @@ window.HI_DISH={
 'bharwa-baingan':'भरवां बैंगन','lauki':'लौकी की सब्ज़ी','mooli-bhurji':'मूली भुर्जी','paneer-paratha':'पनीर पराठा','aloo-paratha':'आलू पराठा',
 'mixveg-paratha':'मिक्स वेज पराठा','rajma':'राजमा चावल','dal-makhani':'दाल मखनी','kadhi':'कढ़ी चावल','dal-tadka':'दाल तड़का',
 'dal-fry':'दाल फ्राई','moong-dal':'मूंग दाल','masoor-dal':'मसूर दाल','tamatar-dal':'टमाटर दाल','lauki-chana-dal':'लौकी चना दाल','veg-pulao':'वेज पुलाव'};
-window.HI_ING={Onion:'प्याज़',
+window.HI_ING={Onion:'प्याज़',Tomato:'टमाटर',
 'Paneer':'पनीर','Curd':'दही','Butter':'मक्खन','Fresh cream':'मलाई (क्रीम)','Capsicum':'शिमला मिर्च','Green peas, shelled':'मटर','Palak':'पालक',
 'Carrot':'गाजर','Bhindi':'भिंडी','Cauliflower':'फूल गोभी','Potato':'आलू','Cabbage':'पत्ता गोभी','Gawar':'गवार','Yellow pumpkin':'कद्दू',
 'Thori (turai)':'तोरई','Karela':'करेला','Button mushroom':'मशरूम','Small baingan':'छोटे बैंगन','Lauki':'लौकी','Mooli':'मूली','French beans':'बीन्स',

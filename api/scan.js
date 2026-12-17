@@ -33,8 +33,8 @@ List every food item bought, with the total quantity bought (pack size × number
 List the food items you can see and estimate how much of each is left (a 200 g paneer pack, about 250 g of peas in a bag, 4 capsicums and so on).`;
   const prompt = `${task}
 These ingredients are tracked, with the unit to use for each: ${list}.
-When an item matches one of them (Hindi or brand names too: matar = Green peas, shelled; gajar = Carrot; pyaz = Onion; dahi = Curd; shimla mirch = Capsicum; aloo = Potato; gobhi = Cauliflower; patta gobhi = Cabbage; bhindi = Bhindi), use that exact name and give qty in that unit.
-For anything else (tomato, milk and so on), use a short common name with a sensible unit.
+When an item matches one of them (Hindi or brand names too: matar = Green peas, shelled; gajar = Carrot; pyaz = Onion; tamatar = Tomato; dahi = Curd; shimla mirch = Capsicum; aloo = Potato; gobhi = Cauliflower; patta gobhi = Cabbage; bhindi = Bhindi), use that exact name and give qty in that unit.
+For anything else (milk and so on), use a short common name with a sensible unit.
 Reply with JSON only:
 {"items":[{"item":"Paneer","qty":200,"unit":"g","sure":true}]}
 qty must be a number. Set "sure" to false when you are guessing the item or the amount.`;

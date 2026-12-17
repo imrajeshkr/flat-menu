@@ -47,3 +47,8 @@ Object.entries({'kadai-paneer':240,'matar-paneer':240,'pbm':120,'paneer-bhurji':
   .forEach(([id, g]) => { if (window.D[id]) window.D[id][5].push(['Onion', g]); });
 window.ING.Onion = ['Vegetables', 'g'];
 window.BASICS = window.BASICS.filter(b => b[0] !== 'Onion');
+// Tomato is tracked too: tomatoes per dish from the recipes, about 100 g each.
+Object.entries({'kadai-paneer':300,'matar-paneer':300,'pbm':400,'paneer-bhurji':200,'palak-paneer':100,'chole':300,'bhindi-do-pyaza':100,'mix-veg':200,'gawar':100,'thori':200,'aloo-gobhi':100,'aloo-matar':300,'patta-gobhi':100,'kadai-mushroom':300,'soya':300,'bharwa-baingan':100,'lauki':200,'rajma':300,'dal-makhani':300,'dal-tadka':200,'dal-fry':200,'moong-dal':100,'masoor-dal':100,'tamatar-dal':500,'lauki-chana-dal':200})
+  .forEach(([id, g]) => { if (window.D[id]) window.D[id][5].push(['Tomato', g]); });
+window.ING.Tomato = ['Vegetables', 'g'];
+window.BASICS = window.BASICS.filter(b => b[0] !== 'Tomato');
