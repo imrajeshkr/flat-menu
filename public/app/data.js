@@ -42,3 +42,8 @@ window.ING={Paneer:['Dairy','g'],Curd:['Dairy','g'],Butter:['Dairy','g'],'Fresh 
 window.BASICS=[['Onion','3 kg'],['Tomato','3 kg'],['Ginger + garlic','150 g each'],['Green chilli','100 g'],['Coriander','3 bunches'],['Curry leaves','1 bunch'],['Lemon','6'],['Salad cucumber + mooli','4 + 2'],['Ghee (if out)','200 g']];
 window.PLAN={A:[['kadai-paneer','gajar-matar'],['aloo-gobhi','rajma'],['shimla-besan','mixveg-paratha'],['paneer-bhurji','moong-dal'],['palak-paneer','kurkuri-bhindi'],['paneer-paratha','veg-pulao']],
  B:[['matar-paneer','gawar'],['gajar-matar','dal-makhani'],['shimla-besan','pbm'],['paneer-bhurji','kadhi'],['kadai-mushroom','aloo-paratha'],['patta-gobhi','dal-tadka']]};
+// Onion is tracked like other ingredients: onions per dish from the recipes, about 120 g each.
+Object.entries({'kadai-paneer':240,'matar-paneer':240,'pbm':120,'paneer-bhurji':240,'palak-paneer':120,'chole':360,'bhindi-do-pyaza':360,'mix-veg':240,'gawar':120,'thori':120,'aloo-gobhi':120,'aloo-matar':120,'karela':360,'kadai-mushroom':240,'soya':240,'bharwa-baingan':120,'paneer-paratha':120,'rajma':240,'kadhi':120,'dal-tadka':120,'dal-fry':120,'masoor-dal':120,'tamatar-dal':120,'lauki-chana-dal':120,'veg-pulao':120})
+  .forEach(([id, g]) => { if (window.D[id]) window.D[id][5].push(['Onion', g]); });
+window.ING.Onion = ['Vegetables', 'g'];
+window.BASICS = window.BASICS.filter(b => b[0] !== 'Onion');
