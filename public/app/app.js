@@ -254,19 +254,23 @@ function swapScreen(wk, day, slot){
   const rank = id => score(id) - 4 * onWeek(w, id);
   const ok = pool.filter(id => !needsOut(id).length).sort((a,b) => rank(b) - rank(a) || D[b][2] - D[a][2]);
   const showAll = S.sel?.all;
-  const list = showAll ? pool.sort((a,b) => (needsOut(a).length - needsOut(b).length) || score(b) - score(a)) : ok.slice(0, 3);
+  const all = pool.slice().sort((a,b) => (needsOut(a).length - needsOut(b).length) || score(b) - score(a));
+  const top = ok.slice(0, 3);
+  const list = showAll ? all : [...top, ...all.filter(id => !top.includes(id))];
   const meta = id => { const parts = [votesText(D[id][3]), `~${D[id][2]} g protein`]; const no = needsOut(id); if (no.length) parts.push(`${no.join(', ')} out`); else { const ing = D[id][5].map(x => x[0]); if (ing.length && ing.every(n => S.fridge.has(n))) parts.push('all in fridge'); else { const buy = ing.filter(n => !S.fridge.has(n)); if (S.fridge.size && buy.length) parts.push(`needs ${buy.slice(0,2).join(', ').toLowerCase()}`); } } if (isSoak(id)) parts.push('soak night before'); return parts.join(' · '); };
   const sel = S.sel?.key === `${wk}|${day}|${slot}` ? S.sel.id : null;
   const no = needsOut(m.id);
   const opts = (m.by ? `<button class="opt" role="radio" aria-checked="${sel===m.base}" data-act="pick" data-id="${m.base}"><span class="rad"></span><span><strong>Back to plan: ${esc(name(m.base))}</strong><span class="m">Undo ${esc(m.by)}'s swap</span></span></button>` : '') +
-    list.map((id,i) => `<button class="opt${needsOut(id).length?' dim':''}" role="radio" aria-checked="${sel===id}" data-act="pick" data-id="${id}"><span class="rad"></span><span>${i===0&&!showAll?'<span class="best">BEST PICK</span>':''}<strong>${esc(dn(id))}</strong><span class="m">${esc(meta(id))}</span></span></button>`).join('');
+    list.map((id,i) => `<button class="opt${needsOut(id).length?' dim':''}" data-n="${esc([name(id), HI_DISH[id]||'', id.replace(/-/g,' '), ...D[id][5].map(x => x[0])].join(' ').toLowerCase())}"${!showAll && !top.includes(id) ? ' data-more hidden' : ''} role="radio" aria-checked="${sel===id}" data-act="pick" data-id="${id}"><span class="rad"></span><span>${i===0&&!showAll?'<span class="best">BEST PICK</span>':''}<strong>${esc(dn(id))}</strong><span class="m">${esc(meta(id))}</span></span></button>`).join('');
   return `<div class="scr nonav">${head(`${dayFull(day)} ${t(SL[slot]).toLowerCase()}`, '', true)}<div class="body" style="padding-top:0">
    <p style="margin:0;color:var(--mut);font-size:14px">${range(w)} · ${kind==='c'?'Rice night · dal or rice dishes only':'Roti slot · sabzi or paratha only'}</p>
    <div class="lbl">${t('On the menu now')}</div>
    <div class="card now-card"><div><strong>${esc(dn(m.id))}</strong>${no.length?`<span class="note red">${esc(no.join(', '))} out${S.outBy[no[0]]?.by_name?` · ${esc(S.outBy[no[0]].by_name)}, ${hhmm(S.outBy[no[0]].at)}`:''}</span>`:m.by?`<span class="note">Swapped by ${esc(m.by)}</span>`:''}</div><a class="btn w sm" href="#recipe/${m.id}">Recipe</a></div>
    <div class="lbl">${showAll ? `All ${pool.length} ${kind==='c'?'rice-night':'roti-slot'} dishes` : 'Swap for · all ingredients in stock'}</div>
-   <div role="radiogroup" aria-label="Swap for" style="display:flex;flex-direction:column;gap:10px">${opts || '<p class="empty">Nothing else fits right now.</p>'}</div>
-   <button class="minor" data-act="all">${showAll ? 'Show top picks only' : `See all ${pool.length} dishes`}</button>
+   <input id="sq" class="field" type="search" placeholder="${HI()?'डिश खोजें':'Search dishes'}" autocomplete="off" style="min-height:48px;border-radius:12px;border:1.5px solid var(--line);padding:0 14px;font-size:16px;margin-bottom:10px">
+   <div role="radiogroup" id="sqlist" aria-label="Swap for" style="display:flex;flex-direction:column;gap:10px">${opts || '<p class="empty">Nothing else fits right now.</p>'}</div>
+   <p class="empty" id="sqnone" hidden>${HI()?'कोई डिश नहीं मिली।':'No dish matches.'}</p>
+   <button class="minor" id="sqall" data-act="all">${showAll ? 'Show top picks only' : `See all ${pool.length} dishes`}</button>
   </div><div class="cta"><button class="btn" data-act="doswap" data-k="${wk}|${day}|${slot}"${sel?'':' disabled'}>${t('Swap and tell everyone')}</button></div></div>`;
 }
 
@@ -602,6 +606,7 @@ function settingsScreen(){
    <div id="inv"><button class="btn" data-act="invite">Make an invite code</button></div>
    <div class="lbl">${HI() ? 'कुक' : 'Cook'}</div><a class="stockln" href="#report"><span><b>${HI() ? 'मासिक रिपोर्ट और बोनस' : 'Monthly report and bonus'}</b> · 👍/👎</span><span aria-hidden="true">›</span></a>
    <div class="lbl">${t("Cook's link")}</div><p style="margin:0;font-size:14px;color:var(--mut)">Today's meals, recipes and videos in Hindi. No sign-in. The cook can mark items out (खत्म) but can't swap.</p>
+   <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`खाना और recipe: ${location.origin}/?cook=${S.flat?.cook_token||''}`)}">${HI()?'WhatsApp पर कुक को भेजें':'Send to cook on WhatsApp'}</a>
    <button class="btn w" data-act="cooklink">Copy cook's link</button>
    <div class="lbl">${t('Your name')}</div><div class="row2"><input id="myname" value="${esc(S.me||'')}" maxlength="30" style="min-height:48px;border-radius:12px;border:1.5px solid var(--line);padding:0 12px;font-size:16px"><button class="btn sm" data-act="rename">Save</button></div>
    <div class="lbl">Other pages</div><a class="minor" href="/menu/">Old shared menu page</a><a class="minor" href="/poll/">Dish poll</a>
@@ -750,6 +755,7 @@ function render(){
   app.innerHTML = h;
   document.documentElement.lang = HI() ? 'hi' : 'en';
   if (r === 'recipes') filterRecipes();
+  if (r === 'swap' && S.sq) { const q = $('#sq'); if (q) { q.value = S.sq; filterSwap(S.sq); } }
   app.dataset.route = location.hash;
   scrollTo(0, prevScroll);
 }
@@ -761,7 +767,7 @@ async function rateLink(){
   if (id && await saveVote(m[1], m[2], id, v, myVote(m[1], m[2])?.note || null)) { toast(v > 0 ? (HI()?'👍 सेव हो गया':'👍 saved. Thanks!') : (HI()?'👎 सेव · क्या गलत था?':'👎 saved. What was off?')); await loadAll(); if (v > 0) go(''); }
   return true;
 }
-addEventListener('hashchange', () => { S.sel = null; if (/\/(up|down)$/.test(location.hash)) { rateLink(); return; } S.navs++; if (!/^#(fridge|bill)/.test(location.hash)) S.scan = null; render(); });
+addEventListener('hashchange', () => { S.sel = null; S.sq = ''; if (/\/(up|down)$/.test(location.hash)) { rateLink(); return; } S.navs++; if (!/^#(fridge|bill)/.test(location.hash)) S.scan = null; render(); });
 
 async function swapTo(k, id){
   const [wk, day, slot] = k.split('|'); const w = weekByKey(wk); const m = meal(w, DAYS.indexOf(day), slot);
@@ -870,7 +876,13 @@ document.addEventListener('change', async e => {
   if (a === 'fridge'){ const item = t.dataset.item;
     t.checked ? (S.fridge.add(item), await SB.from('fridge_items').insert({ flat_id: S.flat.id, item })) : (S.fridge.delete(item), await SB.from('fridge_items').delete().match({ flat_id: S.flat.id, item })); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'rq') { S.rq = e.target.value; filterRecipes(); return; } if (e.target.id === 'gCode') { clearTimeout(tmr); tmr = setTimeout(previewCode, 300); } });
+function filterSwap(q){
+  S.sq = q; q = q.trim().toLowerCase(); let n = 0;
+  document.querySelectorAll('#sqlist .opt[data-n]').forEach(el => { const show = q ? el.dataset.n.includes(q) : !el.hasAttribute('data-more'); el.hidden = !show; if (show) n++; });
+  document.getElementById('sqnone').hidden = !q || n > 0;
+  document.getElementById('sqall').hidden = !!q;
+}
+document.addEventListener('input', e => { if (e.target.id === 'sq') { filterSwap(e.target.value); return; } if (e.target.id === 'rq') { S.rq = e.target.value; filterRecipes(); return; } if (e.target.id === 'gCode') { clearTimeout(tmr); tmr = setTimeout(previewCode, 300); } });
 
 // ---------- phone alerts ----------
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
