@@ -250,11 +250,13 @@ function swapScreen(wk, day, slot){
   const w = weekByKey(wk), di = DAYS.indexOf(day);
   if (di < 0 || !'LD'.includes(slot)) return notFound();
   const m = meal(w, di, slot), kind = D[m.base][1] === 'c' ? 'c' : 'r';
-  const pool = Object.keys(D).filter(id => (kind === 'c' ? D[id][1] === 'c' : D[id][1] !== 'c') && id !== m.id);
+  const same = id => kind === 'c' ? D[id][1] === 'c' : D[id][1] !== 'c';
+  // Any dish can go in any slot; dishes of the slot's kind come first and make the top picks.
+  const pool = Object.keys(D).filter(id => id !== m.id);
   const rank = id => score(id) - 4 * onWeek(w, id);
-  const ok = pool.filter(id => !needsOut(id).length).sort((a,b) => rank(b) - rank(a) || D[b][2] - D[a][2]);
+  const ok = pool.filter(id => same(id) && !needsOut(id).length).sort((a,b) => rank(b) - rank(a) || D[b][2] - D[a][2]);
   const showAll = S.sel?.all;
-  const all = pool.slice().sort((a,b) => (needsOut(a).length - needsOut(b).length) || score(b) - score(a));
+  const all = pool.slice().sort((a,b) => (same(b) - same(a)) || (needsOut(a).length - needsOut(b).length) || score(b) - score(a));
   const top = ok.slice(0, 3);
   const list = showAll ? all : [...top, ...all.filter(id => !top.includes(id))];
   const meta = id => { const parts = [votesText(D[id][3]), `~${D[id][2]} g protein`]; const no = needsOut(id); if (no.length) parts.push(`${no.join(', ')} out`); else { const ing = D[id][5].map(x => x[0]); if (ing.length && ing.every(n => S.fridge.has(n))) parts.push('all in fridge'); else { const buy = ing.filter(n => !S.fridge.has(n)); if (S.fridge.size && buy.length) parts.push(`needs ${buy.slice(0,2).join(', ').toLowerCase()}`); } } if (isSoak(id)) parts.push('soak night before'); return parts.join(' · '); };
@@ -263,10 +265,10 @@ function swapScreen(wk, day, slot){
   const opts = (m.by ? `<button class="opt" role="radio" aria-checked="${sel===m.base}" data-act="pick" data-id="${m.base}"><span class="rad"></span><span><strong>Back to plan: ${esc(name(m.base))}</strong><span class="m">Undo ${esc(m.by)}'s swap</span></span></button>` : '') +
     list.map((id,i) => `<button class="opt${needsOut(id).length?' dim':''}" data-n="${esc([name(id), HI_DISH[id]||'', id.replace(/-/g,' '), ...D[id][5].map(x => x[0])].join(' ').toLowerCase())}"${!showAll && !top.includes(id) ? ' data-more hidden' : ''} role="radio" aria-checked="${sel===id}" data-act="pick" data-id="${id}"><span class="rad"></span><span>${i===0&&!showAll?'<span class="best">BEST PICK</span>':''}<strong>${esc(dn(id))}</strong><span class="m">${esc(meta(id))}</span></span></button>`).join('');
   return `<div class="scr nonav">${head(`${dayFull(day)} ${t(SL[slot]).toLowerCase()}`, '', true)}<div class="body" style="padding-top:0">
-   <p style="margin:0;color:var(--mut);font-size:14px">${range(w)} · ${kind==='c'?'Rice night · dal or rice dishes only':'Roti slot · sabzi or paratha only'}</p>
+   <p style="margin:0;color:var(--mut);font-size:14px">${range(w)} · ${kind==='c'?'Rice night · any dish works, rice dishes first':'Roti slot · any dish works, roti dishes first'}</p>
    <div class="lbl">${t('On the menu now')}</div>
    <div class="card now-card"><div><strong>${esc(dn(m.id))}</strong>${no.length?`<span class="note red">${esc(no.join(', '))} out${S.outBy[no[0]]?.by_name?` · ${esc(S.outBy[no[0]].by_name)}, ${hhmm(S.outBy[no[0]].at)}`:''}</span>`:m.by?`<span class="note">Swapped by ${esc(m.by)}</span>`:''}</div><a class="btn w sm" href="#recipe/${m.id}">Recipe</a></div>
-   <div class="lbl">${showAll ? `All ${pool.length} ${kind==='c'?'rice-night':'roti-slot'} dishes` : 'Swap for · all ingredients in stock'}</div>
+   <div class="lbl">${showAll ? `All ${pool.length} dishes` : 'Swap for · top picks, or search any dish'}</div>
    <input id="sq" class="field" type="search" placeholder="${HI()?'डिश खोजें':'Search dishes'}" autocomplete="off" style="min-height:48px;border-radius:12px;border:1.5px solid var(--line);padding:0 14px;font-size:16px;margin-bottom:10px">
    <div role="radiogroup" id="sqlist" aria-label="Swap for" style="display:flex;flex-direction:column;gap:10px">${opts || '<p class="empty">Nothing else fits right now.</p>'}</div>
    <p class="empty" id="sqnone" hidden>${HI()?'कोई डिश नहीं मिली।':'No dish matches.'}</p>
